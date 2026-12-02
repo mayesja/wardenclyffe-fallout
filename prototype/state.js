@@ -1,0 +1,396 @@
+// ==========================================
+// === SECTION 1: STATIC CONFIGURATION CONSTANTS ===
+// ==========================================
+// These values never change while the game is running. They are our balance blueprint.
+
+const INITIAL_WIRE_STORAGE_CAP = 20; // Default max limit for carrying copper wiring
+const SYSTEM_TICK_RATE_MS = 1000;    // The global heartbeat timer runs every 1000ms (1 second)
+
+// This dictionary holds the precise tuning metrics for our automated loom machinery
+const LOOM_CONFIGS = {
+    off:    { jouleDrain: 0,  wireIntervalMs: 0,     label: "OFF " },
+    low:    { jouleDrain: 2,  wireIntervalMs: 10000, label: "LOW " },
+    medium: { jouleDrain: 5,  wireIntervalMs: 5000,  label: "MED " },
+    high:   { jouleDrain: 15, wireIntervalMs: 2000,  label: "HIGH " }
+};
+
+// Centralized atmospheric Tesla-punk flavor pools for kinetic player actions
+const FLAVOR_POOLS = {
+    crank: [
+        "Dynamo armature manually cranked. Produced 1 Joule.",
+        "Brass crank turned. Blue sparks shower from the commutator.",
+        "Flywheel spun to speed. Kinetic torque converted to raw Joules.",
+        "Heavy armature rotated against magnetic field resistance."
+    ],
+    forgeWire: [
+        "Drew hot raw copper through processing dies. Created +1 Wiring units.",
+        "Red-hot copper rod extruded into fine conductive filament.",
+        "Tension calibrated on wire drawer. +1 Wire spooled.",
+        "Ductile copper forced through diamond dies into precision wire."
+    ],
+    turbine: [
+        "Coastal cliff wind engaged. Bluff-Side Turbine online.",
+        "Bluff winds catch turbine blades. Kinetic drive engaged.",
+        "Gearing locked into main bus line. Wind turbine spinning."
+    ],
+    loomSnap: [
+        "\uD83D\uDCA5 SYSTEM CRASH: Dynamic shuttle lines snapped under High Tension load! Loom halted.",
+        "\uD83D\uDCA5 MECHANISM JAM: Tension load sheared shuttle guide pins! Loom offline.",
+        "\uD83D\uDCA5 CABLE FAILURE: Overspeed stress snapped primary weave wire! Loom halted."
+    ]
+};
+
+// Selection of warnings triggered when an Edison saboteur strikes the station
+const ATTACK_MESSAGES = [
+    "An agent cut the transmission lines!",
+    "Saboteur spotted in the relay room. Emergency shutdown initiated.",
+    "Wire stripper located in sector 3. Generation disrupted.",
+    "Agent interference — capacitor array shorted out.",
+    "Edison operative breached the dynamo room."
+];
+
+// Wire Rack Cost & Capacity Table (Strictly under 150J cap)
+const RACK_TIER_CONFIG = [
+    { tier: 0, costJ: 15,  cap: 20,  label: "BUILD INITIAL RACK (+20 CAP)", subtext: "Cost: 15 Joules" },
+    { tier: 1, costJ: 30,  cap: 40,  label: "EXPAND RACK (+20 / 40 CAP)",   subtext: "Cost: 30 Joules" },
+    { tier: 2, costJ: 50,  cap: 60,  label: "EXPAND RACK (+20 / 60 CAP)",   subtext: "Cost: 50 Joules" },
+    { tier: 3, costJ: 75,  cap: 80,  label: "EXPAND RACK (+20 / 80 CAP)",   subtext: "Cost: 75 Joules" },
+    { tier: 4, costJ: 110, cap: 100, label: "EXPAND RACK (+20 / 100 CAP)",  subtext: "Cost: 110 Joules" }
+];
+
+// Loom Tier Upgrade Requirements
+const LOOM_UPGRADE_CONFIG = [
+    { targetTier: 2, costJ: 50,  costW: 30, label: "[ UPGRADE LOOM: MED ]",  subtext: "Requires 50 Joules & 30 Wires" },
+    { targetTier: 3, costJ: 100, costW: 50, label: "[ UPGRADE LOOM: HIGH ]", subtext: "Requires 100 Joules & 50 Wires" }
+];
+
+// ==========================================
+// === SECTION 2: GLOBAL GAME STATE TREE ===
+// ==========================================
+// Single source of truth holding all player resources, buildings, flags, and UI state.
+
+const gameState = {
+    // Narrative, progression, & system metadata
+    meta: {
+        currentStage: 0,                           // Tracks current story/engine stage
+        saveVersion: "1.0.0",                      // Schema version for future save systems
+        lastTimestamp: Date.now(),                 // Timestamp of last loop tick
+        victoryAchieved: false,                    // Master game victory flag
+        morseTriggered: false,                     // Signal intercept activated at 50J
+        morseDecoded: false,                       // Decoding countdown finished flag
+        morseCountdown: 30,                        // Active countdown timer integer
+        departureMorseTriggered: false,            // Stage 0 departure Morse signal triggered flag
+        departureMorseDecoded: false,              // Stage 0 departure Morse signal decoded flag
+        stage0_ideologicalChoice: null,            // Permanent path choice: "A" (AC) or "B" (DC)
+        capacitorOvercharged: false,               // One-time emergency dump flag
+        logIncrementId: 0                          // Terminal log counter ID
+    },
+    // Core game resource balances
+    resources: {
+        joules: 0.0,                               // Raw electrical energy balance
+        wiring: 0,                                 // Processed copper wiring items
+        knowledgePoints: 0.0                       // Research currency for tech trees
+    },
+    // Maximum resource storage boundaries
+    caps: {
+        joulesMax: 100.0,                          // Maximum Joule capacity ceiling
+        wireStorageCap: 20                         // Maximum copper wire storage limit
+    },
+    // Upgrade Progression Tier Tracking
+    upgrades: {
+        rackTier: 0,                               // 0: Unbuilt, 1: Initial (20), 2: +20 (40), 3: +20 (60), 4: +20 (80), 5: +20 (100)
+        loomSpeedTier: 1                           // 1: Base (OFF/LOW unlocked), 2: MED unlocked, 3: HIGH unlocked
+    },
+    // Machine and structural infrastructure tracking
+    structures: {
+        handCrank: { count: 1, baseYield: 1.0 },   // Starting manual dynamo structure
+        turbines: { count: 0, baseYield: 1.0 },    // Stage 0 Bluff-Side Hydro/Wind Turbines
+        automatedLoom: { 
+            built: false,                          // Unlocked pneumatic loom state
+            count: 0,                              // Total looms constructed
+            tensionSetting: "off",                 // Active tension toggle ("off", "low", "medium", "high")
+            isBroken: false                        // Broken/jammed flag for loom repair cycles
+        },
+        junctionBox: { built: false, count: 0 },   // Branch B defense mitigation structure
+        morseReceiver: { built: false, activeDecoding: false }, // Morse communications module
+        acGenerators: 0,                           // Path A high-yield generators
+        faradayCages: 0,                           // Path A defense units
+        leydenJars: 0                              // Path B defense/storage units
+    },
+    // Engine job execution queues
+    queues: {
+        activeExpeditions: [],                     // Active outbound scouting missions
+        constructionJobs: [],                      // Structure creation pipelines
+        combatCooldowns: []                        // Attack delay timers
+    },
+    // Step 2 Expedition Transport Crate Storage State
+    crate: {
+        wires: 0,
+        generators: 0,                             // AC Generators (Path A) or Leyden Jars (Path B)
+        unlocked: false
+    },
+    // Edison Trust conflict & threat state
+    combat: {
+        trustActivated: false,                     // Flag initiating saboteur attack loop
+        underAttack: false,                        // Blackout lockout flag during raids
+        attackCountdown: 10,                       // Blackout lockout duration remaining
+        nextAttackTime: 0,                         // Timer to next raid
+        threatLevel: 0.0,                          // Aggro meter scaling attack frequency
+        defenseModifiers: {
+            attackSlowingFactor: 1.0,              // Multiplier slowing down enemy strikes
+            damageReductionFactor: 1.0             // Multiplier blunting incoming resource damage
+        }
+    },
+    // Client view & interface state
+    uiState: {
+        activeTab: "station-floor",                // Currently targeted navigation tab
+        terminalScrolledOut: false,                // Sticky banner scroll alert flag
+        lastLogText: "",                           // Deduplication: raw text of last incoming log
+        lastLogClass: "",                          // Deduplication: style class of last log
+        lastLogCount: 1,                           // Deduplication: repeat count multiplier
+        lastLogElement: null                       // Deduplication: reference to last log DOM element
+    }
+};
+
+// Operational Runtime Internal Timers (Non-persisted loop sub-ticks)
+let loomProgressMs = 0;          // Internal millisecond timer tracking active loom progress
+let buildCooldownRemaining = 0; // Internal cooldown tracking seconds remaining on active construction
+
+// ==========================================
+// === SECTION 3: SHARED BOUNDARY & MATH HELPERS ===
+// ==========================================
+
+// Enforces capacity limits on resources using the unified gameState tree
+function enforceBoundaries() {
+    // Ensure nested objects exist in gameState
+    if (!gameState.resources) gameState.resources = { joules: 0, wiring: 0 };
+    if (!gameState.caps) gameState.caps = { joulesMax: 100, wireStorageCap: 10 };
+
+    // Clamp Joules between 0 and joulesMax
+    if (gameState.resources.joules < 0) gameState.resources.joules = 0;
+    if (gameState.resources.joules > gameState.caps.joulesMax) {
+        gameState.resources.joules = gameState.caps.joulesMax;
+    }
+
+    // Clamp Wiring between 0 and wireStorageCap
+    if (gameState.resources.wiring < 0) gameState.resources.wiring = 0;
+    if (gameState.resources.wiring > gameState.caps.wireStorageCap) {
+        gameState.resources.wiring = gameState.caps.wireStorageCap;
+    }
+}
+
+// ==========================================
+// === SECTION 4: MASTER 1Hz GAME CLOCK & STARTUP ===
+// ==========================================
+
+setInterval(() => {
+    // --------------------------------------
+    // Part A: Saboteur Ambush Event Systems Lockouts
+    // --------------------------------------
+    if (gameState.combat.underAttack) {
+        gameState.combat.attackCountdown--;
+        if (gameState.combat.attackCountdown <= 0) {
+            gameState.combat.underAttack = false;
+            writeLog("Relay lines reset. Local generator networks back online.", "system");
+        }
+        renderUI();
+        return;
+    }
+
+    // --------------------------------------
+    // Part B: Passive Generation Accumulation
+    // --------------------------------------
+    let generatedJoules = 0;
+    
+    if (gameState.meta.stage0_ideologicalChoice === "A") {
+        const acGens = gameState.structures.acGenerators || 0;
+        generatedJoules = acGens * 5; 
+    } else {
+        const activeTurbines = gameState.structures.turbines ? gameState.structures.turbines.count : 0;
+        generatedJoules = activeTurbines * 1; 
+    }
+    
+    gameState.resources.joules += generatedJoules;
+
+    // --------------------------------------
+    // Part C: Automated Loom Processing Logic
+    // --------------------------------------
+    const loom = gameState.structures.automatedLoom;
+    if (loom.built && !loom.isBroken && loom.tensionSetting !== "off" && gameState.resources.wiring < gameState.caps.wireStorageCap) {
+        const activeConfig = LOOM_CONFIGS[loom.tensionSetting];
+        
+        if (gameState.resources.joules >= activeConfig.jouleDrain) {
+            gameState.resources.joules -= activeConfig.jouleDrain;
+            loomProgressMs += 1000;
+
+            if (loomProgressMs >= activeConfig.wireIntervalMs) {
+                loomProgressMs = 0;
+
+                if (loom.tensionSetting === "high" && Math.random() < 0.10) {
+                    loom.isBroken = true;
+                    writeFlavorLog("loomSnap", "warning");
+                } else {
+                    gameState.resources.wiring += 1;
+                    writeLog("Automated loom shuttle finishes cycle unit tracking block. Wire +1 produced.", "system");
+                }
+            }
+        } else {
+            writeLog("Loom system brownout: Field pressure falling below requirement metrics.", "warning");
+        }
+    }
+
+    // --------------------------------------
+    // Part D: Morse Decoder Timeline Progression Countdown
+    // --------------------------------------
+    if (gameState.meta.morseTriggered && !gameState.meta.morseDecoded) {
+        if (typeof gameState.meta.morseCountdown !== "number" || isNaN(gameState.meta.morseCountdown)) {
+            gameState.meta.morseCountdown = 30;
+        }
+
+        gameState.meta.morseCountdown--;
+
+        if (gameState.meta.morseCountdown <= 0) {
+            gameState.meta.morseDecoded = true;
+            if (gameState.structures.morseReceiver) {
+                gameState.structures.morseReceiver.activeDecoding = false;
+            }
+            
+            if (markerMorseDecoding) markerMorseDecoding.classList.add("hidden");
+            
+            writeStoryLog("\uD83D\uDCE1 SIGNAL FULLY DECODED. Open transmission lines from Poughkeepsie Station are requiring immediate field response commands.", "unlock");
+
+            // Force dynamic overlay display toggle on tick completion
+            if (panelMorseEncounter) {
+                panelMorseEncounter.classList.remove("hidden");
+            }
+        }
+    }
+
+    // --------------------------------------
+    // Part D2: Departure Morse Decoder Timeline Progression Countdown
+    // --------------------------------------
+    if (gameState.meta && gameState.meta.departureMorseTriggered && !gameState.meta.departureMorseDecoded) {
+        if (typeof gameState.meta.morseCountdown !== "number" || isNaN(gameState.meta.morseCountdown)) {
+            gameState.meta.morseCountdown = 30;
+        }
+
+        gameState.meta.morseCountdown--;
+
+        if (gameState.meta.morseCountdown <= 0) {
+            gameState.meta.departureMorseDecoded = true;
+            if (!gameState.structures) gameState.structures = {};
+            if (!gameState.structures.morseReceiver) gameState.structures.morseReceiver = { built: true, activeDecoding: false };
+            gameState.structures.morseReceiver.activeDecoding = false;
+
+            if (markerDepartureMorseDecoding) markerDepartureMorseDecoding.classList.add("hidden");
+
+            // Evaluate ideological choice path and write verbatim intercept message
+            if (gameState.meta.stage0_ideologicalChoice === "A") {
+                writeLog("\u26A1 INCOMING MORSE [SIGNAL-NORTH]\nFROM: POUGHKEEPSIE STATION RELAY\nRE: LONG-ISLAND SIGNAL DETECTED\n\"WARDENCLYFFE: YOUR RIPPLE IS BLINDING ON OUR DIALS. TRUST MOBILIZING FROM NYC TO PIN YOUR POSITION. SEAL COATINGS. BOOT AUTO-PILOT RELAYS. PACK AC GENERATORS AND HEAVY WIRE TO FREIGHT LINE IMMEDIATELY. HUDSON RIVER MILLHOUSE READY. MOVE NORTH.\"", "unlock");
+            } else {
+                writeLog("\u26A1 INCOMING MORSE [SIGNAL-NORTH]\nFROM: POUGHKEEPSIE STATION RELAY\nRE: MASKED DROP DETECTED\n\"WARDENCLYFFE: HEAVY STATIC DROP DETECTED. EXCELLENT ISOLATION MASKING, BUT LOCAL SCOUTS CONDUCTING BLOCK-BY-BLOCK GRID AUDITS. LOCK CELLAR VAULTS TO AUTO-PILOT. PACK CHARGED LEYDEN JARS AND HEAVY WIRE TO NORTHERN FREIGHT. HUDSON RIVER MILLHOUSE CLEAR. MOVE NORTH.\"", "unlock");
+            }
+
+            // Unlock and reveal transport crate only after departure signal processing
+            if (gameState.crate) {
+                gameState.crate.unlocked = true;
+            }
+        }
+    }
+
+    // --------------------------------------
+    // Part E: Edison Trust Raid Scheduler Logic
+    // --------------------------------------
+    if (gameState.combat.trustActivated && !gameState.meta.victoryAchieved) {
+        gameState.combat.nextAttackTime--;
+        if (gameState.combat.nextAttackTime <= 0) {
+            gameState.combat.underAttack = true;
+            gameState.combat.attackCountdown = 10;
+            
+            const msgIndex = Math.floor(Math.random() * ATTACK_MESSAGES.length);
+            writeLog(`⚠ EXTRALIEGAL ATTACK: ${ATTACK_MESSAGES[msgIndex]} Stored resources damaged!`, "warning");
+
+            let lossWiring = (gameState.meta.stage0_ideologicalChoice === "A") ? 5 : 3;
+            const jBoxes = gameState.structures.junctionBox.count || 0;
+            if (jBoxes > 0) {
+                lossWiring = Math.max(0, Math.floor(lossWiring / (2 * jBoxes)));
+            }
+            gameState.resources.wiring -= lossWiring;
+
+            const fCages = gameState.structures.faradayCages || 0;
+            const safetyBuffer = fCages * 15;
+            const baseIntervalWindow = (gameState.meta.stage0_ideologicalChoice === "A") ? 30 : 45;
+            gameState.combat.nextAttackTime = baseIntervalWindow + safetyBuffer + Math.floor(Math.random() * 20);
+        }
+    }
+
+    // --------------------------------------
+    // Part F: Global Build Queue Cooldown Decrement & Completion
+    // --------------------------------------
+    if (buildCooldownRemaining > 0) {
+        buildCooldownRemaining--;
+        
+        // Only update button text if the active queued job is an AC_GEN or LEYDEN_JAR
+        const activeJob = gameState.queues.constructionJobs[0];
+        const jobId = activeJob ? activeJob.id : "";
+
+        if (buildCooldownRemaining > 0) {
+            if (jobId === "AC_GEN" && btnBuildAcGen) {
+                const btnText = btnBuildAcGen.querySelector(".btn-text");
+                if (btnText) btnText.innerText = `[ Assembling... ${buildCooldownRemaining}s ]`;
+            } else if (jobId === "LEYDEN_JAR" && btnBuildLeyden) {
+                const btnText = btnBuildLeyden.querySelector(".btn-text");
+                if (btnText) btnText.innerText = `[ Assembling... ${buildCooldownRemaining}s ]`;
+            }
+        } else {
+            // Reset specific structure button labels upon queue completion
+            if (btnBuildAcGen) {
+                const btnText = btnBuildAcGen.querySelector(".btn-text");
+                if (btnText) btnText.innerText = "[ BUILD AC GENERATOR ]";
+            }
+            if (btnBuildLeyden) {
+                const btnText = btnBuildLeyden.querySelector(".btn-text");
+                if (btnText) btnText.innerText = "[ BUILD LEYDEN JAR ]";
+            }
+
+            // Process job from gameState.queues.constructionJobs queue
+            if (gameState.queues.constructionJobs && gameState.queues.constructionJobs.length > 0) {
+                const job = gameState.queues.constructionJobs.shift();
+                if (typeof job.onComplete === "function") {
+                    job.onComplete();
+                }
+            }
+        }
+    }
+
+    // --------------------------------------
+    // Part G: Win Condition Evaluation
+    // --------------------------------------
+    const acGens = gameState.structures.acGenerators || 0;
+    const activeTurbines = gameState.structures.turbines ? gameState.structures.turbines.count : 0;
+
+    if (gameState.meta.stage0_ideologicalChoice === "A" && acGens >= 5 && gameState.resources.wiring >= 40) {
+        if (!gameState.meta.victoryAchieved) {
+            writeLog("\uD83C\uDFC6 VICTORY ACHIEVED! Alternating Current power grid fully stabilized and secured against Edison Trust interference!", "milestone");
+        }
+        gameState.meta.victoryAchieved = true;
+        // crate unlock deferred to departure Morse intercept decode completion
+    } else if (gameState.meta.stage0_ideologicalChoice === "B" && activeTurbines >= 10 && gameState.resources.wiring >= 30) {
+        if (!gameState.meta.victoryAchieved) {
+            writeLog("\uD83C\uDFC6 VICTORY ACHIEVED! Isolated Direct Current micro-grid completely fortified and operational!", "milestone");
+        }
+        gameState.meta.victoryAchieved = true;
+        // crate unlock deferred to departure Morse intercept decode completion
+    }
+
+    /* --- STAGE 0 DEPARTURE MORSE TRIGGER CALL --- */
+    checkDepartureMorseTrigger();
+
+    renderUI();
+}, SYSTEM_TICK_RATE_MS);
+
+// Initial Startup Execution (runs once all scripts have loaded)
+window.addEventListener("DOMContentLoaded", () => {
+    writeStoryLog("System initialization sequence complete. Field station primary terminal online.", "system");
+    renderUI();
+});

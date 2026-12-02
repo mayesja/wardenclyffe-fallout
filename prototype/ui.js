@@ -1,0 +1,665 @@
+// ==========================================
+// === SECTION 1: DOM ELEMENT SELECTORS ===
+// ==========================================
+// Links all HTML elements by their ID once at startup so the game doesn't have to search the page repeatedly.
+
+const elJoules = document.getElementById("stat-joules");
+const elMaxJoules = document.getElementById("stat-max-joules");
+const elWiring = document.getElementById("stat-wiring");
+const elMachines = document.getElementById("stat-machines");
+const elDynamicLabel = document.getElementById("dynamic-stat-label");
+const elGridStatus = document.getElementById("grid-status");
+const elTerminalLog = document.getElementById("terminal-log");
+const elAlertBanner = document.getElementById("alert-banner");
+const elAlertText = document.getElementById("alert-text");
+
+// Cache Panels and Structural Buttons
+const btnCrank = document.getElementById("btn-crank");
+const btnForge = document.getElementById("btn-forge");
+const btnBuildLoom = document.getElementById("btn-build-loom");
+const btnOvercharge = document.getElementById("btn-overcharge");
+const btnBuildTurbine = document.getElementById("btn-build-turbine");
+const btnBuildAcGen = document.getElementById("btn-build-ac-gen");
+const btnBuildLeyden = document.getElementById("btn-build-leyden");
+const btnBuildFaraday = document.getElementById("btn-build-faraday");
+const btnBuildJunction = document.getElementById("btn-build-junction");
+const btnChoiceAC = document.getElementById("btn-choiceAC");
+const btnChoiceDC = document.getElementById("btn-choiceDC");
+
+const panelWarehouse = document.getElementById("panel-warehouse");
+const btnExpandWarehouse = document.getElementById("btn-expand-warehouse");
+const warehouseTimer = document.getElementById("warehouse-timer");
+const warehouseTimeRemaining = document.getElementById("warehouse-time-remaining");
+const warehouseCostReadout = document.getElementById("warehouse-cost-readout");
+const warehouseDesc = document.getElementById("warehouse-desc");
+const panelOverchargeDepleted = document.getElementById("panel-overcharge-depleted");
+
+// Loom Speed Upgrade Controls
+const panelLoomUpgrade = document.getElementById("panel-loom-upgrade");
+const btnUpgradeLoom = document.getElementById("btn-upgrade-loom");
+const loomUpgradeLabel = document.getElementById("loom-upgrade-label");
+const loomUpgradeSubtext = document.getElementById("loom-upgrade-subtext");
+const panelLoomControls = document.getElementById("panel-loom-controls");
+const btnRepairLoom = document.getElementById("btn-repair-loom");
+const panelMorseEncounter = document.getElementById("stage0-ideological-choice");
+
+// Step 2 Expedition Crate DOM Cache References
+const panelTransportCrate = document.getElementById("panel-transport-crate");
+const crateBranchLabel = document.getElementById("crate-branch-label");
+const crateWireStatus = document.getElementById("crate-wire-status");
+const crateGenStatus = document.getElementById("crate-gen-status");
+const btnPackWire = document.getElementById("btn-pack-wire");
+const btnPackGen = document.getElementById("btn-pack-gen");
+const btnLaunchExpedition = document.getElementById("btn-launch-expedition");
+const launchSubtext = document.getElementById("launch-subtext");
+
+// Tension Buttons Group
+const btnTensionOff = document.getElementById("btn-tension-off");
+const btnTensionLow = document.getElementById("btn-tension-low");
+const btnTensionMed = document.getElementById("btn-tension-med");
+const btnTensionHigh = document.getElementById("btn-tension-high");
+const elTensionDesc = document.getElementById("tension-description");
+const elLoomRuntimeStatus = document.getElementById("loom-runtime-status");
+
+// Informational Sub-banners
+const bannerPassiveGen = document.getElementById("passive-generation-banner");
+const bannerLoomStatus = document.getElementById("loom-status-banner");
+const bannerThreatStatus = document.getElementById("threat-status-banner");
+const bannerLogisticsBlocked = document.getElementById("banner-logistics-blocked");
+const markerMorseDecoding = document.getElementById("marker-morse-decoding");
+const markerDepartureMorseDecoding = document.getElementById("marker-departure-morse-decoding");
+const markerGridBranch = document.getElementById("marker-grid-branch");
+const markerVictory = document.getElementById("marker-victory");
+
+const stationTitle = document.getElementById("station-title");
+const btnUnpackCrate = document.getElementById("btn-unpack-crate");
+const stage1Container = document.getElementById("stage-1-container");
+
+// Footer Quick-stats readouts
+const footJoules = document.getElementById("foot-joules");
+const footWiring = document.getElementById("foot-wiring");
+const footGeneration = document.getElementById("foot-generation");
+const footLoom = document.getElementById("foot-loom");
+const footThreat = document.getElementById("foot-threat");
+const footDefenses = document.getElementById("foot-defenses");
+
+
+// ==========================================
+// === SECTION 2: TERMINAL LOGGING SYSTEM ===
+// ==========================================
+// Handles printing messages to the scrolling terminal box, stacking duplicate lines, and tracking scroll position.
+
+// Injects a stylized line of status update text inside the central scrolling log box
+function writeLog(text, type = "system") {
+    // Ensure meta & uiState structures exist safely
+    if (!gameState.meta) gameState.meta = {};
+    if (!gameState.uiState) gameState.uiState = {};
+
+    gameState.meta.lastTimestamp = Date.now();
+
+    if (!elTerminalLog) return;
+
+    // --- 1. USER-SCROLL RETENTION MEASUREMENT ---
+    // Calculate distance from bottom before appending or modifying DOM elements (30px threshold)
+    const scrollThreshold = 30;
+    const isAtBottom = (elTerminalLog.scrollHeight - elTerminalLog.scrollTop - elTerminalLog.clientHeight) <= scrollThreshold;
+
+    // --- 2. DEDUPLICATION / MESSAGE STACKING ---
+    const isDuplicate = (text === gameState.uiState.lastLogText) && (type === gameState.uiState.lastLogClass) && gameState.uiState.lastLogElement;
+
+    if (isDuplicate) {
+        gameState.uiState.lastLogCount++;
+
+        // Locate or create counter badge span element
+        let counterBadge = gameState.uiState.lastLogElement.querySelector(".log-counter");
+        if (!counterBadge) {
+            counterBadge = document.createElement("span");
+            counterBadge.className = "log-counter";
+            gameState.uiState.lastLogElement.appendChild(counterBadge);
+        }
+        counterBadge.innerText = `[x${gameState.uiState.lastLogCount}]`;
+    } else {
+        // Increment log sequence ID only on brand-new message entries
+        gameState.meta.logIncrementId = (gameState.meta.logIncrementId || 0) + 1;
+
+        const entry = document.createElement("div");
+        entry.className = `log-entry log-${type}`;
+        entry.innerText = `[t+${gameState.meta.logIncrementId}] ${text}`;
+
+        elTerminalLog.appendChild(entry);
+
+        // Update tracking state for deduplication
+        gameState.uiState.lastLogText = text;
+        gameState.uiState.lastLogClass = type;
+        gameState.uiState.lastLogCount = 1;
+        gameState.uiState.lastLogElement = entry;
+    }
+
+    // --- 3. SCROLL POSITION EXECUTION ---
+    if (isAtBottom) {
+        elTerminalLog.scrollTop = elTerminalLog.scrollHeight;
+    }
+
+    // --- 4. VIEWPORT SCROLL ALERT BANNER TRIGGER ---
+    const logBoundingRect = elTerminalLog.getBoundingClientRect();
+    // Exclude routine system logs; only alert for critical events
+    const isHighPriorityLog = (type === "warning" || type === "disaster" || type === "milestone" || type === "unlock");
+    const activeSabotage = gameState.combat ? gameState.combat.underAttack : false;
+    const activeMorseDecoding = (gameState.meta.morseTriggered && !gameState.meta.morseDecoded) || 
+                                (gameState.meta.departureMorseTriggered && !gameState.meta.departureMorseDecoded);
+
+    if (isHighPriorityLog && logBoundingRect.bottom < 0 && !activeSabotage && !activeMorseDecoding) {
+        gameState.uiState.terminalScrolledOut = true;
+    }
+}
+
+// Helper wrapper to output random atmospheric flavor strings from FLAVOR_POOLS
+function writeFlavorLog(poolKey, logClass = "action") {
+    const pool = FLAVOR_POOLS[poolKey];
+    if (pool && pool.length > 0) {
+        const randomIndex = Math.floor(Math.random() * pool.length);
+        writeLog(pool[randomIndex], logClass);
+    } else {
+        writeLog(`Action recorded: ${poolKey}`, logClass);
+    }
+}
+
+// Helper wrapper to output explicit narrative & story progression milestone strings
+function writeStoryLog(text, logClass = "system") {
+    writeLog(text, logClass);
+}
+
+
+// ==========================================
+// === SECTION 3: VIEWPORT SCROLL & ALERT BANNER LISTENERS ===
+// ==========================================
+// Detects when the player scrolls away from the terminal and lets them tap the top banner to jump back.
+
+window.addEventListener("scroll", () => {
+    if (gameState.uiState.terminalScrolledOut) {
+        const logBoundingRect = elTerminalLog.getBoundingClientRect();
+        if (logBoundingRect.bottom >= 0) {
+            gameState.uiState.terminalScrolledOut = false;
+            renderUI();
+        }
+    }
+});
+
+elAlertBanner.addEventListener("click", () => {
+    if (gameState.uiState.terminalScrolledOut) {
+        gameState.uiState.terminalScrolledOut = false;
+        elTerminalLog.scrollIntoView({ behavior: "smooth", block: "center" });
+        renderUI();
+    }
+});
+
+
+// ==========================================
+// === SECTION 4: MASTER UI RENDERER ===
+// ==========================================
+// Reads the current gameState and updates every counter, panel, button state, and alert banner on screen.
+
+function renderUI() {
+    enforceBoundaries();
+
+    // Standard Value Display Injections reading from gameState
+    if (elJoules) elJoules.innerText = Math.floor(gameState.resources.joules);
+    if (elWiring) elWiring.innerText = gameState.resources.wiring;
+    
+    if (footJoules) footJoules.innerText = `J: ${Math.floor(gameState.resources.joules)}`;
+    if (footWiring) footWiring.innerText = `W: ${gameState.resources.wiring} / ${gameState.caps.wireStorageCap}`;
+
+    // Update Header Station Title based on Current Stage
+    if (stationTitle) {
+        const stageTitles = {
+            0: "▓▒░ WARDENCLYFFE FIELD STATION ░▒▓",
+            1: "▓▒░ POUGHKEEPSIE FIELD STATION ░▒▓",
+            2: "▓▒░ ITHACA FIELD STATION ░▒▓",
+            3: "▓▒░ NIAGARA FALLS CORE STATION ░▒▓"
+        };
+        stationTitle.innerText = stageTitles[gameState.meta.currentStage] || stageTitles[0];
+    }
+
+    // --- STAGE 1 UI LOCKOUT GUARD ---
+    if (gameState.meta.currentStage === 1) {
+        // 1. Hide all Stage 0 buttons, panels, and indicators
+        const stage0IDs = [
+            "btn-forge",
+            "btn-build-loom",
+            "btn-build-turbine",
+            "btn-overcharge",
+            "btn-build-ac-gen",
+            "btn-build-leyden",
+            "btn-build-faraday",
+            "btn-build-junction",
+            "panel-warehouse",
+            "panel-loom-controls",
+            "panel-transport-crate",
+            "stage0-ideological-choice",
+            "marker-grid-branch",
+            "marker-victory",
+            "banner-logistics-blocked",
+            "panel-overcharge-depleted"
+        ];
+
+        stage0IDs.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add("hidden");
+        });
+
+        // 2. Hide Loom readout from footer
+        const footLoom = document.getElementById("foot-loom");
+        if (footLoom) footLoom.classList.add("hidden");
+
+        // 3. Ensure Stage 1 container and UNPACK CRATE button are visible
+        const stage1Container = document.getElementById("stage-1-container");
+        const btnUnpackCrate = document.getElementById("btn-unpack-crate");
+
+        if (stage1Container) stage1Container.classList.remove("hidden");
+        if (btnUnpackCrate) {
+            btnUnpackCrate.classList.remove("hidden");
+            btnUnpackCrate.className = "brass-btn btn-special";
+            btnUnpackCrate.innerHTML = '<span class="btn-text">[ UNPACK EXPEDITION CRATE ]</span><span class="btn-subtext">Transfer stowed inventory to Poughkeepsie Station</span>';
+        }
+
+        // Return early so the rest of renderUI does NOT run
+        return;
+    }
+
+    // Always show the current energy storage ceiling layout
+    if (elMaxJoules) {
+        elMaxJoules.classList.remove("hidden");
+
+        // DYNAMIC DESIGNATION RENDERER ASSET OVERRIDE
+        if (gameState.meta.stage0_ideologicalChoice === "A") {
+            elMaxJoules.innerText = "/ 150";
+        } else if (gameState.meta.stage0_ideologicalChoice === "B" && gameState.structures.leydenJars > 0) {
+            let currentMax = 100 + (gameState.structures.leydenJars * 100);
+            elMaxJoules.innerText = `/ ${currentMax}`; 
+        } else {
+            elMaxJoules.innerText = "/ 100";
+        }
+    }
+
+    // --- STAGE-BASED INTERFACE ROUTING ---
+    if (gameState.meta.currentStage === 1) {
+        // Explicitly force hide Stage 0 action buttons and panels when in Stage 1
+        if (btnForge) btnForge.classList.add("hidden");
+        if (btnBuildLoom) btnBuildLoom.classList.add("hidden");
+        if (btnBuildTurbine) btnBuildTurbine.classList.add("hidden");
+        if (btnOvercharge) btnOvercharge.classList.add("hidden");
+        if (panelWarehouse) panelWarehouse.classList.add("hidden");
+        if (panelLoomControls) panelLoomControls.classList.add("hidden");
+        if (panelTransportCrate) panelTransportCrate.classList.add("hidden");
+        if (btnBuildAcGen) btnBuildAcGen.classList.add("hidden");
+        if (btnBuildLeyden) btnBuildLeyden.classList.add("hidden");
+        if (btnBuildFaraday) btnBuildFaraday.classList.add("hidden");
+        if (btnBuildJunction) btnBuildJunction.classList.add("hidden");
+
+        // Ensure Stage 1 container & UNPACK CRATE button are visible
+        if (stage1Container) stage1Container.classList.remove("hidden");
+        if (btnUnpackCrate) btnUnpackCrate.classList.remove("hidden");
+    } else {
+        // Standard Stage 0 Visibility Triggers
+        if (btnForge) {
+            if (gameState.resources.joules >= 10 || gameState.resources.wiring > 0) {
+                btnForge.classList.remove("hidden");
+            }
+        }
+        
+        if (btnBuildLoom) {
+            if (gameState.resources.wiring >= 2 || gameState.structures.automatedLoom.built) {
+                btnBuildLoom.classList.remove("hidden");
+            }
+        }
+        
+        if (btnBuildTurbine) {
+            if (gameState.resources.wiring >= 3 || gameState.structures.turbines.count > 0) {
+                btnBuildTurbine.classList.remove("hidden");
+            }
+        }
+
+        if (gameState.meta.stage0_ideologicalChoice === "A" && gameState.resources.wiring >= 5 && !gameState.meta.capacitorOvercharged) {
+            btnOvercharge.classList.remove("hidden");
+        } else {
+            btnOvercharge.classList.add("hidden");
+        }
+    }
+    
+    // Handle Logistics Spool-Rack Overflow Overload banners
+    if (gameState.resources.wiring >= gameState.caps.wireStorageCap) {
+        bannerLogisticsBlocked.classList.remove("hidden");
+    } else {
+        bannerLogisticsBlocked.classList.add("hidden");
+    }
+    // Toggle Warehouse Expansion Card Panel Visibility & Rack Progression
+    if (gameState.structures.automatedLoom.built) {
+        panelWarehouse.classList.remove("hidden");
+
+        const currentRackTier = gameState.upgrades ? gameState.upgrades.rackTier : 0;
+        if (currentRackTier >= 5 || gameState.caps.wireStorageCap >= 100) {
+            // Permanently hide build expansion button and cost readout at max storage
+            if (btnExpandWarehouse) btnExpandWarehouse.classList.add("hidden");
+            if (warehouseCostReadout) warehouseCostReadout.classList.add("hidden");
+            if (warehouseTimer) warehouseTimer.classList.add("hidden");
+            if (warehouseDesc) warehouseDesc.innerText = "Wire spool rack logistics fully expanded (Maximum 100 Wires Storage Cap reached).";
+        } else {
+            const nextConfig = RACK_TIER_CONFIG[currentRackTier];
+
+            // 1. Handle Active Global Build Cooldown Timer
+            const activeJob = gameState.queues.constructionJobs[0];
+            const isRackJob = activeJob && activeJob.id && activeJob.id.startsWith("RACK_TIER_");
+
+            if (buildCooldownRemaining > 0 && isRackJob) {
+                if (btnExpandWarehouse) {
+                    btnExpandWarehouse.classList.remove("hidden");
+                    btnExpandWarehouse.innerText = "CONSTRUCTING...";
+                    btnExpandWarehouse.style.opacity = "0.5";
+                    btnExpandWarehouse.disabled = true;
+                }
+                if (warehouseTimer) warehouseTimer.classList.remove("hidden");
+                if (warehouseTimeRemaining) {
+                    warehouseTimeRemaining.innerText = buildCooldownRemaining;
+                }
+            } else if (nextConfig) {
+                // 2. Handle Idle Ready State
+                if (warehouseTimer) warehouseTimer.classList.add("hidden");
+
+                if (btnExpandWarehouse) {
+                    btnExpandWarehouse.classList.remove("hidden");
+                    btnExpandWarehouse.innerText = nextConfig.label;
+
+                    const canAfford = gameState.resources.joules >= nextConfig.costJ;
+                    btnExpandWarehouse.style.opacity = canAfford ? "1.0" : "0.35";
+                    btnExpandWarehouse.disabled = !canAfford;
+                }
+                if (warehouseCostReadout) {
+                    warehouseCostReadout.classList.remove("hidden");
+                    warehouseCostReadout.innerText = nextConfig.subtext;
+                }
+            }
+        }
+    }
+
+    // Render Dynamic Content in Machine Status counters depending on Branch choice in gameState
+    if (gameState.meta.stage0_ideologicalChoice === null) {
+        elMachines.innerText = Math.max(0, gameState.structures.turbines ? gameState.structures.turbines.count : 0);
+    } else if (gameState.meta.stage0_ideologicalChoice === "A") {
+        elDynamicLabel.innerText = "AC GENS";
+        elMachines.innerText = gameState.structures.acGenerators || 0;
+    } else if (gameState.meta.stage0_ideologicalChoice === "B") {
+        elDynamicLabel.innerText = "TURBINES";
+        elMachines.innerText = Math.max(0, gameState.structures.turbines ? gameState.structures.turbines.count : 0);
+    }
+
+    // Manage Loom Panel Control States & Snap Alert Flags
+    if (gameState.structures.automatedLoom.built) {
+        btnBuildLoom.classList.add("hidden");
+        panelLoomControls.classList.remove("hidden");
+
+        if (gameState.structures.automatedLoom.isBroken) {
+            elLoomRuntimeStatus.innerText = "BROKEN/HALT";
+            elLoomRuntimeStatus.className = "text-danger";
+            btnRepairLoom.classList.remove("hidden");
+        } else {
+            const currentTension = gameState.structures.automatedLoom.tensionSetting;
+            if (currentTension === "off") {
+                elLoomRuntimeStatus.innerText = "STANDBY (OFF)";
+                elLoomRuntimeStatus.className = "text-danger";
+            } else {
+                elLoomRuntimeStatus.innerText = `RUNNING (${LOOM_CONFIGS[currentTension].label})`;
+                elLoomRuntimeStatus.className = "status-online";
+            }
+            btnRepairLoom.classList.add("hidden");
+        }
+
+        // Enforce Speed Button Lock States based on loomSpeedTier
+        const loomTier = gameState.upgrades ? gameState.upgrades.loomSpeedTier : 1;
+        if (btnTensionMed) btnTensionMed.disabled = (loomTier < 2);
+        if (btnTensionHigh) btnTensionHigh.disabled = (loomTier < 3);
+
+        // Highlight currently active tension state button and sync description
+        const activeTension = gameState.structures.automatedLoom.tensionSetting || "off";
+        
+        if (btnTensionOff) btnTensionOff.classList.toggle("active", activeTension === "off");
+        if (btnTensionLow) btnTensionLow.classList.toggle("active", activeTension === "low");
+        if (btnTensionMed) btnTensionMed.classList.toggle("active", activeTension === "medium");
+        if (btnTensionHigh) btnTensionHigh.classList.toggle("active", activeTension === "high");
+
+        // Handle Loom Upgrade Button Visibility and Tiers
+        if (loomTier >= 3) {
+            if (panelLoomUpgrade) panelLoomUpgrade.classList.add("hidden");
+        } else {
+            if (panelLoomUpgrade) panelLoomUpgrade.classList.remove("hidden");
+            const upgradeConfig = LOOM_UPGRADE_CONFIG[loomTier - 1];
+            if (upgradeConfig) {
+                if (loomUpgradeLabel) loomUpgradeLabel.innerText = upgradeConfig.label;
+                if (loomUpgradeSubtext) loomUpgradeSubtext.innerText = upgradeConfig.subtext;
+
+                if (gameState.resources.joules >= upgradeConfig.costJ && gameState.resources.wiring >= upgradeConfig.costW) {
+                    if (btnUpgradeLoom) {
+                        btnUpgradeLoom.style.opacity = "1.0";
+                        btnUpgradeLoom.disabled = false;
+                    }
+                } else {
+                    if (btnUpgradeLoom) {
+                        btnUpgradeLoom.style.opacity = "0.35";
+                        btnUpgradeLoom.disabled = true;
+                    }
+                }
+            }
+        }
+
+        if (activeTension === "off") {
+            elTensionDesc.innerText = "OFF — 0J/sec drain · Loom suspended";
+        } else if (activeTension === "low") {
+            elTensionDesc.innerText = "LOW — 2J/sec drain · 1 Wire every 10s · No snap risk";
+        } else if (activeTension === "medium") {
+            elTensionDesc.innerText = "MED — 5J/sec drain · 1 Wire every 5s · No snap risk";
+        } else if (activeTension === "high") {
+            elTensionDesc.innerText = "HIGH — 15J/sec drain · 1 Wire every 2s · 10% snap risk per increment";
+        }
+    }
+
+
+    // Toggle Choice Encounter Overlay Panels reading from gameState.meta
+    if (gameState.meta.morseDecoded && gameState.meta.stage0_ideologicalChoice === null) {
+        panelMorseEncounter.classList.remove("hidden");
+    } else {
+        panelMorseEncounter.classList.add("hidden");
+    }
+
+    // Render Active Core Branch Tech Upgrades Buttons reading from gameState.meta.stage0_ideologicalChoice
+    if (gameState.meta.stage0_ideologicalChoice === "A") {
+        markerGridBranch.classList.remove("hidden");
+        markerGridBranch.innerText = "✦ GRID SYSTEM: ALTERNATING CURRENT (AC)";
+        markerGridBranch.className = "status-banner text-special";
+        
+        btnBuildAcGen.classList.remove("hidden");
+        btnBuildFaraday.classList.remove("hidden");
+    } else if (gameState.meta.stage0_ideologicalChoice === "B") {
+        markerGridBranch.classList.remove("hidden");
+        markerGridBranch.innerText = "⌗ GRID SYSTEM: DIRECT CURRENT (DC)";
+        markerGridBranch.className = "status-banner";
+
+        btnBuildTurbine.classList.remove("hidden");
+        btnBuildLeyden.classList.remove("hidden");
+        btnBuildJunction.classList.remove("hidden");
+    }
+
+    // Handle Victory Banner triggers reading from gameState.meta
+    if (gameState.meta.victoryAchieved) {
+        markerVictory.classList.remove("hidden");
+    }
+
+    // Step 2 Expedition Transport Crate UI Renderer
+    if (gameState.crate && gameState.crate.unlocked && panelTransportCrate) {
+        panelTransportCrate.classList.remove("hidden");
+
+        const isPathA = gameState.meta.stage0_ideologicalChoice === "A";
+        const minWires = 40;
+        const maxWires = 100;
+        const minGens = isPathA ? 2 : 5;
+        const maxGens = isPathA ? 6 : 12;
+        const unitName = isPathA ? "AC GENERATOR" : "LEYDEN JAR";
+
+        // Branch indicator text
+        if (crateBranchLabel) {
+            crateBranchLabel.innerText = isPathA ? "BRANCH: AC GRID" : "BRANCH: DC MICRO-GRID";
+        }
+
+        // Available items beyond operational baseline limits
+        const baselineWires = isPathA ? 40 : 30;
+        const baselineGens = isPathA ? 5 : 0; // AC Generators (Path A) / Leyden Jars (Path B)
+        const currentGenCount = isPathA ? (gameState.structures.acGenerators || 0) : (gameState.structures.leydenJars || 0);
+
+        const availableWireToPack = Math.max(0, gameState.resources.wiring - baselineWires);
+        const availableGenToPack = Math.max(0, currentGenCount - baselineGens);
+
+        // Update packed item counts
+        if (crateWireStatus) {
+            crateWireStatus.innerText = `PACKED WIRES: ${gameState.crate.wires} / ${minWires} (MIN) [MAX ${maxWires}] (RESERVE REQ: ${baselineWires})`;
+        }
+        if (crateGenStatus) {
+            crateGenStatus.innerText = `PACKED ${unitName}S: ${gameState.crate.generators} / ${minGens} (MIN) [MAX ${maxGens}]`;
+        }
+
+        // Pack Wire Button state
+        if (btnPackWire) {
+            btnPackWire.innerText = `[ PACK WIRE (+1) ]`;
+            if (availableWireToPack > 0 && gameState.crate.wires < maxWires) {
+                btnPackWire.style.opacity = "1.0";
+                btnPackWire.disabled = false;
+            } else {
+                btnPackWire.style.opacity = "0.35";
+                btnPackWire.disabled = true;
+            }
+        }
+
+        // Pack Generator/Jar Button state
+        if (btnPackGen) {
+            btnPackGen.innerText = `[ PACK ${unitName} (+1) ]`;
+            if (availableGenToPack > 0 && gameState.crate.generators < maxGens) {
+                btnPackGen.style.opacity = "1.0";
+                btnPackGen.disabled = false;
+            } else {
+                btnPackGen.style.opacity = "0.35";
+                btnPackGen.disabled = true;
+            }
+        }
+
+        // Launch Button readiness state
+        if (btnLaunchExpedition) {
+            const hasMinWires = gameState.crate.wires >= minWires;
+            const hasMinGens = gameState.crate.generators >= minGens;
+
+            if (hasMinWires && hasMinGens) {
+                btnLaunchExpedition.style.opacity = "1.0";
+                btnLaunchExpedition.disabled = false;
+                if (launchSubtext) launchSubtext.innerText = "ALL MINIMUMS MET — READY FOR LAUNCH";
+            } else {
+                btnLaunchExpedition.style.opacity = "0.35";
+                btnLaunchExpedition.disabled = true;
+                if (launchSubtext) launchSubtext.innerText = `REQUIRES: ${minWires} Wires & ${minGens} ${unitName}s`;
+            }
+        }
+    } else if (panelTransportCrate) {
+        panelTransportCrate.classList.add("hidden");
+    }
+
+    // Handle Top Sticky Alert Bar flashing states using gameState.combat & uiState
+    if (gameState.combat.underAttack) {
+        elAlertBanner.classList.remove("hidden");
+        elAlertBanner.style.backgroundColor = "var(--ember-red)";
+        elAlertText.innerText = `\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (${gameState.combat.attackCountdown || 10}s) \u26A0`;
+    } else if (gameState.meta.departureMorseTriggered && !gameState.meta.departureMorseDecoded) {
+        const displaySeconds = (typeof gameState.meta.morseCountdown === "number" && !isNaN(gameState.meta.morseCountdown)) 
+            ? gameState.meta.morseCountdown 
+            : 30;
+
+        elAlertBanner.classList.remove("hidden");
+        elAlertBanner.classList.remove("scroll-alert");
+        elAlertBanner.style.backgroundColor = "var(--electric-cyan)";
+        elAlertText.innerText = `\u25B6 DECODING DEPARTURE SIGNAL FROM POUGHKEEPSIE (${displaySeconds}s) \u25C0`;
+    } else if (gameState.meta.morseTriggered && !gameState.meta.morseDecoded) {
+        // Fallback guard to ensure countdown is a valid number
+        const displaySeconds = (typeof gameState.meta.morseCountdown === "number" && !isNaN(gameState.meta.morseCountdown)) 
+            ? gameState.meta.morseCountdown 
+            : 30;
+
+        elAlertBanner.classList.remove("hidden");
+        elAlertBanner.classList.remove("scroll-alert");
+        elAlertBanner.style.backgroundColor = "var(--electric-cyan)";
+        elAlertText.innerText = `\u25B6 DECODING SIGNAL FROM POUGHKEEPSIE STATION (${displaySeconds}s) \u25C0`;
+    } else if (gameState.uiState.terminalScrolledOut) {
+        elAlertBanner.classList.remove("hidden");
+        elAlertBanner.classList.add("scroll-alert");
+        elAlertBanner.style.backgroundColor = "";
+        elAlertText.innerText = "\u25B6 NEW LOG ENTRY AVAILABLE \u2014 CLICK TO VIEW TERMINAL \u25C0";
+    } else {
+        elAlertBanner.classList.add("hidden");
+        elAlertBanner.classList.remove("scroll-alert");
+    }
+
+    // Manage Grid Connection Visual Status Indicators
+    if (gameState.meta.victoryAchieved) {
+        elGridStatus.innerText = "SECURED / STABLE";
+        elGridStatus.className = "status-online";
+    } else if (gameState.combat.underAttack) {
+        elGridStatus.innerText = "SABOTAGED LOCKOUT";
+        elGridStatus.className = "status-offline";
+    } else if (gameState.meta.stage0_ideologicalChoice !== null) {
+        elGridStatus.innerText = "OPERATIONAL POWERED";
+        elGridStatus.className = "status-online";
+    } else {
+        elGridStatus.innerText = "OFFLINE";
+        elGridStatus.className = "status-offline";
+    }
+
+    // Dynamic Button Dimming reading costs from gameState
+    if (gameState.resources.joules < 10) { btnForge.style.opacity = "0.35"; } else { btnForge.style.opacity = "1.0"; }
+    if (gameState.resources.wiring < 10) { btnBuildTurbine.style.opacity = "0.35"; } else { btnBuildTurbine.style.opacity = "1.0"; }
+    if (gameState.resources.joules < 50) { btnBuildLoom.style.opacity = "0.35"; } else { btnBuildLoom.style.opacity = "1.0"; }
+    if (gameState.resources.joules < 20 || gameState.resources.wiring < 5) { btnBuildAcGen.style.opacity = "0.35"; } else { btnBuildAcGen.style.opacity = "1.0"; }
+    if (gameState.resources.wiring < 20) { btnBuildFaraday.style.opacity = "0.35"; } else { btnBuildFaraday.style.opacity = "1.0"; }
+    if (gameState.resources.wiring < 5) { btnBuildLeyden.style.opacity = "0.35"; } else { btnBuildLeyden.style.opacity = "1.0"; }
+    if (gameState.resources.joules < 200) { btnBuildJunction.style.opacity = "0.35"; } else { btnBuildJunction.style.opacity = "1.0"; }
+    if (btnExpandWarehouse) {
+        if (gameState.resources.joules < 80 || gameState.resources.wiring < 10) {
+            btnExpandWarehouse.style.opacity = "0.35";
+        } else {
+            btnExpandWarehouse.style.opacity = "1.0";
+        }
+    }
+
+    // Handle Status Footers & Rates Data Output Rows
+    const acGens = gameState.structures.acGenerators || 0;
+    const turbineCount = gameState.structures.turbines ? gameState.structures.turbines.count : 0;
+    let passiveSum = (gameState.meta.stage0_ideologicalChoice === "A") ? (acGens * 5) : (turbineCount * 1);
+    if (passiveSum > 0) {
+        footGeneration.classList.remove("hidden");
+        footGeneration.innerText = `+${passiveSum}J/s${gameState.combat.underAttack ? " [OFF]" : ""}`;
+        footGeneration.className = gameState.combat.underAttack ? "text-danger" : "text-special";
+    }
+
+    if (gameState.structures.automatedLoom.built) {
+        footLoom.classList.remove("hidden");
+        const loomObj = gameState.structures.automatedLoom;
+        footLoom.innerText = `LOOM:${loomObj.isBroken ? "HALT" : LOOM_CONFIGS[loomObj.tensionSetting].label}`;
+        footLoom.className = loomObj.isBroken ? "text-danger" : "";
+    }
+
+    if (gameState.combat.trustActivated && !gameState.meta.victoryAchieved) {
+        footThreat.classList.remove("hidden");
+    } else {
+        footThreat.classList.add("hidden");
+    }
+
+    const fCages = gameState.structures.faradayCages || 0;
+    const jBoxes = gameState.structures.junctionBox.count || 0;
+    let defSum = fCages + jBoxes;
+    if (defSum > 0) {
+        footDefenses.classList.remove("hidden");
+        footDefenses.innerText = `DEF: ${fCages}FC / ${jBoxes}JB`;
+    }
+}
