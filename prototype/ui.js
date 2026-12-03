@@ -71,8 +71,10 @@ const markerDepartureMorseDecoding = document.getElementById("marker-departure-m
 const markerGridBranch = document.getElementById("marker-grid-branch");
 const markerVictory = document.getElementById("marker-victory");
 
+// === STAGE 1 DOM ELEMENT SELECTORS ===
 const stationTitle = document.getElementById("station-title");
 const btnUnpackCrate = document.getElementById("btn-unpack-crate");
+const btnRetrofitFlumeWheel = document.getElementById("btn-retrofit-flume-wheel");
 const stage1Container = document.getElementById("stage-1-container");
 
 // Footer Quick-stats readouts
@@ -220,11 +222,9 @@ function renderUI() {
         stationTitle.innerText = stageTitles[gameState.meta.currentStage] || stageTitles[0];
     }
 
-    // --- STAGE 1 UI LOCKOUT GUARD ---
+    // === STAGE 1 POUGHKEEPSIE UI RENDERER ===
     if (gameState.meta.currentStage === 1) {
-        // 1. Hide all Stage 0 buttons, panels, and indicators
         const stage0IDs = [
-            "btn-forge",
             "btn-build-loom",
             "btn-build-turbine",
             "btn-overcharge",
@@ -247,22 +247,104 @@ function renderUI() {
             if (el) el.classList.add("hidden");
         });
 
-        // 2. Hide Loom readout from footer
-        const footLoom = document.getElementById("foot-loom");
-        if (footLoom) footLoom.classList.add("hidden");
+        const footLoomEl = document.getElementById("foot-loom");
+        if (footLoomEl) footLoomEl.classList.add("hidden");
 
-        // 3. Ensure Stage 1 container and UNPACK CRATE button are visible
-        const stage1Container = document.getElementById("stage-1-container");
-        const btnUnpackCrate = document.getElementById("btn-unpack-crate");
+        const s1Container = document.getElementById("stage-1-container");
+        const s1UnpackBtn = document.getElementById("btn-unpack-crate");
+        const s1ForgeBtn = document.getElementById("btn-forge");
+        const s1FlumeBtn = document.getElementById("btn-retrofit-flume-wheel");
 
-        if (stage1Container) stage1Container.classList.remove("hidden");
-        if (btnUnpackCrate) {
-            btnUnpackCrate.classList.remove("hidden");
-            btnUnpackCrate.className = "brass-btn btn-special";
-            btnUnpackCrate.innerHTML = '<span class="btn-text">[ UNPACK EXPEDITION CRATE ]</span><span class="btn-subtext">Transfer stowed inventory to Poughkeepsie Station</span>';
+        if (s1Container) s1Container.classList.remove("hidden");
+
+        if (s1UnpackBtn) {
+            if (!gameState.meta.stage1CrateUnpacked) {
+                s1UnpackBtn.classList.remove("hidden");
+                s1UnpackBtn.disabled = false;
+                s1UnpackBtn.style.opacity = "1.0";
+                s1UnpackBtn.className = "brass-btn btn-special";
+                s1UnpackBtn.innerHTML = '<span class="btn-text">[ UNPACK EXPEDITION CRATE ]</span><span class="btn-subtext">Transfer stowed inventory to Poughkeepsie Station</span>';
+            } else {
+                s1UnpackBtn.disabled = true;
+                s1UnpackBtn.classList.add("hidden");
+            }
         }
 
-        // Return early so the rest of renderUI does NOT run
+        if (s1ForgeBtn) {
+            if (gameState.meta.stage1CrateUnpacked) {
+                s1ForgeBtn.classList.remove("hidden");
+                const canAffordForge = gameState.resources.joules >= 10 && gameState.resources.wiring < gameState.caps.wireStorageCap;
+                s1ForgeBtn.disabled = !canAffordForge;
+                s1ForgeBtn.style.opacity = canAffordForge ? "1.0" : "0.35";
+            } else {
+                s1ForgeBtn.classList.add("hidden");
+                s1ForgeBtn.disabled = true;
+            }
+        }
+
+        if (s1FlumeBtn) {
+            if (gameState.meta.stage1FlumeWheelUnlocked) {
+                s1FlumeBtn.classList.remove("hidden");
+                s1FlumeBtn.disabled = false;
+                s1FlumeBtn.style.opacity = "1.0";
+            } else {
+                s1FlumeBtn.classList.add("hidden");
+                s1FlumeBtn.disabled = true;
+            }
+        }
+
+        if (elMaxJoules) {
+            elMaxJoules.classList.remove("hidden");
+            elMaxJoules.innerText = `/ ${Math.floor(gameState.caps.joulesMax)}`;
+        }
+
+        if (elDynamicLabel && elMachines) {
+            if (gameState.meta.stage0_ideologicalChoice === "A") {
+                elDynamicLabel.innerText = "AC GENS";
+                elMachines.innerText = gameState.structures.acGenerators || 0;
+            } else {
+                elDynamicLabel.innerText = "LEYDEN JARS";
+                elMachines.innerText = gameState.structures.leydenJars || 0;
+            }
+        }
+
+        const s1PassiveRate = (gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
+            ? ((gameState.structures.acGenerators || 0) * 5)
+            : 0;
+
+        if (footGeneration) {
+            if (s1PassiveRate > 0) {
+                footGeneration.classList.remove("hidden");
+                footGeneration.innerText = `+${s1PassiveRate}J/s`;
+                footGeneration.className = "text-special";
+            } else {
+                footGeneration.classList.add("hidden");
+            }
+        }
+
+        if (elGridStatus) {
+            if (!gameState.meta.stage1CrateUnpacked) {
+                elGridStatus.innerText = "CRATE SEALED";
+                elGridStatus.className = "status-offline";
+            } else if (s1PassiveRate > 0) {
+                elGridStatus.innerText = "OPERATIONAL POWERED";
+                elGridStatus.className = "status-online";
+            } else {
+                elGridStatus.innerText = "STATIC RESERVE ONLY";
+                elGridStatus.className = "status-offline";
+            }
+        }
+
+        if (gameState.uiState && gameState.uiState.terminalScrolledOut) {
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.add("scroll-alert");
+            elAlertBanner.style.backgroundColor = "";
+            elAlertText.innerText = "\u25B6 NEW LOG ENTRY AVAILABLE \u2014 CLICK TO VIEW TERMINAL \u25C0";
+        } else {
+            elAlertBanner.classList.add("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+        }
+
         return;
     }
 

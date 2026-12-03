@@ -83,6 +83,9 @@ const gameState = {
         departureMorseDecoded: false,              // Stage 0 departure Morse signal decoded flag
         stage0_ideologicalChoice: null,            // Permanent path choice: "A" (AC) or "B" (DC)
         capacitorOvercharged: false,               // One-time emergency dump flag
+        stage1CrateUnpacked: false,                // Tracks whether Poughkeepsie crate has been unpacked
+        stage1CrisisTriggered: false,              // Tracks whether Path A/B opening crisis alert has fired
+        stage1FlumeWheelUnlocked: false,           // Tracks whether [ RETROFIT FLUME WHEEL ] is unlocked
         logIncrementId: 0                          // Terminal log counter ID
     },
     // Core game resource balances
@@ -384,10 +387,36 @@ setInterval(() => {
     }
 
     /* --- STAGE 0 DEPARTURE MORSE TRIGGER CALL --- */
-    checkDepartureMorseTrigger();
+    if (typeof checkDepartureMorseTrigger === "function" && gameState.meta.currentStage === 0) {
+        checkDepartureMorseTrigger();
+    }
+
+    // === STAGE 1 OPENING CRISIS THRESHOLD CHECK ===
+    checkStage1OpeningCrisis();
 
     renderUI();
 }, SYSTEM_TICK_RATE_MS);
+
+// === STAGE 1 CRISIS THRESHOLD EVALUATOR ===
+function checkStage1OpeningCrisis() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (!gameState.meta.stage1CrateUnpacked) return;
+    if (gameState.meta.stage1CrisisTriggered) return;
+
+    const isPathA = gameState.meta.stage0_ideologicalChoice === "A";
+    const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+    const currentJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
+
+    if (isPathA && currentWiring >= 100) {
+        gameState.meta.stage1CrisisTriggered = true;
+        gameState.meta.stage1FlumeWheelUnlocked = true;
+        writeLog("\u26A0\uFE0F [ALERT] WAREHOUSE CAPACITY REACHED. 100/100 Heavy Spools stored. AC Generators redlining. Excess power venting. High-throughput hydro machinery required to advance.", "warning");
+    } else if (!isPathA && currentJoules < 10) {
+        gameState.meta.stage1CrisisTriggered = true;
+        gameState.meta.stage1FlumeWheelUnlocked = true;
+        writeLog("\u26A0\uFE0F [ALERT] RESERVES CRITICAL. Leyden Jar Banks exhausted. Passive generation is zero. Hydraulic river intake required to establish power baseline.", "warning");
+    }
+}
 
 // Initial Startup Execution (runs once all scripts have loaded)
 window.addEventListener("DOMContentLoaded", () => {
