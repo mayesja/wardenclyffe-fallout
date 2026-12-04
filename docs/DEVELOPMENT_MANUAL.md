@@ -204,7 +204,7 @@ Upon fulfilling the chosen pathway requirements, the main interaction panel swit
 * **Unicode Safety:** Revalidated all UI icon strings to strictly enforce 16-bit JavaScript Unicode escape sequences (`\u26A0\uFE0F`, `\uD83D\uDCE1`).
   
 
-### Milestone 14:  Stage 1 Transition & Opening Hydro Loop (September 2026)
+### Milestone 15:  Stage 1 Transition & Opening Hydro Loop (September 2026)
 
 * **Stage 0 Departure Morse Signal Intercepts:**
   * Implemented 30-second Morse signal decode countdown sequence triggered upon fulfilling Stage 0 stabilization requirements.
@@ -218,6 +218,24 @@ Upon fulfilling the chosen pathway requirements, the main interaction panel swit
 * **UI Systems & Priority Cleanup:**
   * Decoupled construction job cooldown timers across structure panels to prevent build-time cross-contamination between Wire Spool Racks, Leyden Jars, and AC Generators.
   * Established strict `#alert-banner` rendering priority hierarchy (Edison Sabotage > Stage 0 Departure Morse > Initial Station Morse > Terminal Viewport Scroll Alert).
+
+### Milestone 16: 4-Module Codebase Refactor (Late 2026)
+* **Modular Split:** Decoupled monolithic `script.js` into four focused modules—`state.js`, `ui.js`, `stage0.js`, and `stage1.js`—verified with zero console errors.
+* **Workflow Guardrails:** Enforced strict separation so Stage 0 logic (`stage0.js`) remains untouched during ongoing Stage 1 Poughkeepsie expansions.
+
+### Milestone 17: Stage 1 Primary Hydro-Drive & Kinetic Momentum (December 2026)
+* **Hydro Activation & 2kJ Capacity:** Completing the 30-second `[ RETROFIT FLUME WHEEL ]` sequence brings the Primary Hydro-Drive online at `24 RPM` (`20%` momentum), expands `joulesMax` to `2,000` (`2kJ`), and emits the updated `\u26A1 [SYSTEM]` activation log.
+* **0–120 RPM Simulation & HUD:** Added linear passive generation (`0` to `60 J/sec` across `0–120 RPM`), natural silt decay (`-1 RPM` every `2` seconds), HUD color thresholds (red `0–24%`, amber `25–74%`, cyan `75–100%`), footer momentum readout, and `[ CLEAR INTAKE GRATES ]` (`+6 RPM`, `1s` cooldown).
+
+### Milestone 18: Flume Gate Controls & 100+ RPM Path Escalation (December 2026)
+* **Gate Selector (`60 RPM` Unlock):** Added `#flume-gate-controls` (`[ RESTRICTED ]`, `[ NOMINAL ]`, `[ WIDE OPEN ]`, defaulting to `NOMINAL`) with a 3-column grid layout and active-state highlighting.
+* **Gate Physics & Silt Chokes:** Implemented `RESTRICTED` (`30 RPM` floor, `-1 RPM / 4s` silt drag), `NOMINAL` (`60 RPM` floor, `-1 RPM / 2s` silt drag), and `WIDE OPEN` (`+2 RPM/s` climb with a `10%` per-tick silt choke chance causing `-2 RPM/sec` drop until cleared via `[ CLEAR INTAKE GRATES ]` or switching modes).
+* **Escalation Alerts:** Added one-time `100+ RPM` AC and DC warning logs in `state.js` and reset all Stage 1 gate/escalation flags cleanly on Stage 1 launch.
+
+### Milestone 19: Stage 1 Heavy Wire Loom (December 2026)
+* **Unlock & 5-Second Build:** Added the `1,000J` Heavy Wire Loom unlock and `[ BUILD HEAVY WIRE LOOM ]` (`120` Joules + `50` Wiring, `5`-second build timer), initializing in `OFF` standby mode.
+* **RPM-Scaled Production & Auto-Shutoff:** Implemented active `ON` operation (`-20 J/sec`, `+shaftRpm / 120` progress/s, `+1` Wiring per `2.0` progress up to the `100`-wire cap, and `-1 RPM/sec` DC path shaft drag), plus automatic shutoff to `OFF` with alert logs when `shaftRpm <= 0` or `joules < 20`.
+
 
 ---
 

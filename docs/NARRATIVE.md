@@ -96,7 +96,39 @@ Depending on the Fork 1 choice, the final migration message dynamically pairs wi
 *   **Path DC Transmitted Morse:** `"[LOG] Poughkeepsie Node: 'Wardenclyffe, we detected your massive static drop. Excellent masking. But local scouts are doing manual grid audits block-by-block. They're closing in."`
 
 ---
+
+## 6. STAGE 1 (POUGHKEEPSIE) LIVE MECHANICS & TERMINAL LOGS
+
+### Poughkeepsie Opening & Flume Retrofit
+* **Arrival & Crate Unpacking:** Arriving at the Hudson River millhouse unpacks path-specific baseline assets—AC Generators (`150J` cap) on the AC path or Leyden Jars (`0J` passive base) on the DC path—while keeping `[ CRANK DYNAMO ]` available so DC players cannot soft-lock before river drive power stabilizes.
+* **Retrofitting the Flume Wheel (`100` Wiring):** Reaching `100` Wiring unlocks `[ RETROFIT FLUME WHEEL ]` (`30`-second build countdown). Completing the retrofit scuttles legacy Wardenclyffe tech, expands primary bus-bar capacity to **`2,000` Joules (`2kJ`)**, and brings the **Primary Hydro-Drive** online at `24 RPM` (`20%` kinetic momentum):
+  * `\u26A1 [SYSTEM] Hudson drive shaft engaged. Primary bus-bar capacity expanded to 2kJ. Kinetic Momentum tracking online (20% RPM). River silt causing intake drag—clear grates to build shaft speed.`
+
+### Kinetic Momentum (`0–120 RPM`) & Flume Gate Controls
+* **Hydro Output & Momentum HUD:** Shaft speed scales linearly from `0` to `120 RPM` (`0` to `60 J/sec` max output), with momentum color-coded in the HUD (`#ff4d4d` red at `0–24%`, amber at `25–74%`, and `#00f0ff` cyan at `75–100%`). `[ CLEAR INTAKE GRATES ]` adds `+6 RPM` (capped at `120`) on a `1`-second cooldown.
+* **Flume Gate Unlock (`60 RPM`):** Reaching `60 RPM` (`50%` momentum) via `[ CLEAR INTAKE GRATES ]` frees the sluice gears and unlocks `[ RESTRICTED ]`, `[ NOMINAL ]`, and `[ WIDE OPEN ]` (defaulting to `NOMINAL`):
+  * `\u26A1 [UNLOCK] Iron sluice gears freed from river silt. [ FLUME GATE CONTROLS ] online. Regulate river surge against intake debris.`
+* **Gate Flow & Silt Chokes:**
+  * **NOMINAL:** Silt drag of `-1 RPM` every `2` seconds; drifts down toward `60 RPM` if above `60`.
+  * **RESTRICTED:** Silt drag of `-1 RPM` every `4` seconds; drifts down toward `30 RPM` if above `30`.
+  * **WIDE OPEN:** Climbs `+2 RPM/sec` toward `120 RPM`, with a `10%` per-second chance of a **Silt Choke** (`-2 RPM/sec` drop and stalled climb until cleared via `[ CLEAR INTAKE GRATES ]` or switching gate mode):
+    * `\u26A0\uFE0F [ALERT] Heavy river debris choking wide-open flume gate! RPM climb stalled\u2014clear intake grates to flush blockage.`
+
+### Heavy Wire Loom (`1,000J` Unlock) & 100+ RPM Escalation Hooks
+* **100+ RPM Path Escalation:** Crossing `100 RPM` triggers a one-time path-specific warning leading toward Fork 2:
+  * **AC Path:** `\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Unconditioned AC surge howling through Millhouse rafters.  Telegraph lines humming across the valley.`
+  * **DC Path:** `\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Heavy DC load superheating temporary bus-bars.  Current density exceeding local containment.`
+* **Heavy Wire Loom (`1,000` Joules):** Accumulating `1,000` Joules (`1kJ`) unlocks `[ BUILD HEAVY WIRE LOOM ]` (`120` Joules + `50` Wiring, `5`-second build timer):
+  * `\uD83D\uDD0C [UNLOCK] Water-driven drawing bench coupled to main shaft. [ HEAVY WIRE LOOM ] ready to convert river wattage into heavy spools.`
+  * `\u26A1 [SYSTEM] Heavy Wire Loom coupled to main drive shaft. Standing by in OFF mode.`
+* **Loom Operation & Auto-Shutoff:** When toggled `ON`, the loom drains `20 J/sec` and advances wire production by `shaftRpm / 120` per second (`+1` Wiring per `2.0` progress up to the `100`-wire cap), adding `-1 RPM/sec` mechanical drag on the DC path. It automatically switches back to `OFF` if `shaftRpm <= 0` or `joules < 20`:
+  * `\u26A0\uFE0F [ALERT] Drive shaft stalled at 0 RPM! Heavy Wire Loom clutch disengaged and switched to OFF.`
+  * `\u26A0\uFE0F [ALERT] Bus-bar power depleted! Heavy Wire Loom tripped offline and switched to OFF.`
+
 ---
+
+---
+
 # OLDER VERSION
 
 ## 3. THE MULTI-BRANCHING NARRATIVE TREE
