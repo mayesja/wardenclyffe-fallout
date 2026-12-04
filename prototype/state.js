@@ -37,6 +37,11 @@ const FLAVOR_POOLS = {
         "\uD83D\uDCA5 SYSTEM CRASH: Dynamic shuttle lines snapped under High Tension load! Loom halted.",
         "\uD83D\uDCA5 MECHANISM JAM: Tension load sheared shuttle guide pins! Loom offline.",
         "\uD83D\uDCA5 CABLE FAILURE: Overspeed stress snapped primary weave wire! Loom halted."
+    ],
+    clearGrates: [
+        "\u26A1 Driftwood cleared from flume gate. Shaft RPM climbing.",
+        "\u26A1 River silt flushed from intake vanes. Water pressure rising.",
+        "\u26A1 Iron drive shaft humming smoother. Kinetic Momentum up."
     ]
 };
 
@@ -90,7 +95,12 @@ const gameState = {
         flumeRetrofitActive: false,                // Tracks whether the 30s flume retrofit timer is running
         flumeRetrofitRemaining: 0,               // Seconds remaining in the 30s flume retrofit countdown
         flumeRetrofitCompleted: false,             // Tracks whether the 30s flume retrofit has finished
-        flumeWheelActive: false,                   // Tracks whether the hydro flume wheel is online (+50J/s)
+// === STAGE 1 HYDRO-DRIVE STATE IN META ===
+        flumeWheelActive: false,                   // Tracks whether the hydro flume wheel is online
+        hydroOnline: false,                        // True once 30s flume retrofit finishes in Stage 1
+        shaftRpm: 0,                               // Live hydro shaft speed (0 to 120 RPM)
+        siltDecayAccumulator: 0,                   // 1Hz tick counter for 2-second silt drag decay
+        clearGratesCooldown: 0,                    // Remaining seconds on [ CLEAR INTAKE GRATES ] cooldown
         logIncrementId: 0,                         // Terminal log counter ID
     },
     // Core game resource balances
@@ -205,12 +215,29 @@ setInterval(() => {
         return;
     }
 
-    // --------------------------------------
+    // === STAGE 1 HYDRO COOLDOWN & SILT DECAY CLOCK ===
+    if (typeof gameState.meta.clearGratesCooldown === "number" && gameState.meta.clearGratesCooldown > 0) {
+        gameState.meta.clearGratesCooldown = Math.max(0, gameState.meta.clearGratesCooldown - 1);
+    }
+
+    if (gameState.meta.currentStage === 1 && gameState.meta.hydroOnline) {
+        gameState.meta.siltDecayAccumulator = (gameState.meta.siltDecayAccumulator || 0) + 1;
+        if (gameState.meta.siltDecayAccumulator >= 2) {
+            gameState.meta.siltDecayAccumulator = 0;
+            gameState.meta.shaftRpm = Math.max(0, (gameState.meta.shaftRpm || 0) - 1);
+        }
+    } else {
+        gameState.meta.siltDecayAccumulator = 0;
+    }
+
     // === STAGE 1 PASSIVE GENERATION ACCUMULATION ===
     let generatedJoules = 0;
 
     if (gameState.meta.currentStage === 1) {
-        if (gameState.meta.flumeWheelActive) {
+        if (gameState.meta.hydroOnline) {
+            const currentRpm = Math.max(0, Math.min(120, gameState.meta.shaftRpm || 0));
+            generatedJoules = (currentRpm / 120) * 60;
+        } else if (gameState.meta.flumeWheelActive) {
             generatedJoules = 50;
         } else if (gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked) {
             const acGens = gameState.structures.acGenerators || 0;
@@ -394,6 +421,10 @@ setInterval(() => {
             gameState.meta.flumeRetrofitActive = false;
             gameState.meta.flumeRetrofitCompleted = true;
             gameState.meta.flumeWheelActive = true;
+            gameState.meta.hydroOnline = true;
+            gameState.meta.shaftRpm = 24;
+            gameState.meta.siltDecayAccumulator = 0;
+            gameState.meta.clearGratesCooldown = 0;
 
             if (gameState.structures) {
                 if (gameState.structures.turbines) gameState.structures.turbines.count = 0;
@@ -420,6 +451,8 @@ setInterval(() => {
             } else {
                 writeLog("\uD83D\uDCA5 [ALERT] Flume drive coupled! Violent shaft vibration shatters the glass Leyden Jar banks. Acid and brine lost to the floorboards. Hydro-intake now sole passive source.", "warning");
             }
+
+            writeLog("\u26A1 [SYSTEM] Hudson drive shaft engaged. Kinetic Momentum tracking online (20% RPM). River silt causing intake drag\u2014clear grates to build shaft speed.", "system");
         }
     }
 

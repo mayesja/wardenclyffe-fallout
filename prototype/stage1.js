@@ -14,11 +14,15 @@ if (btnLaunchExpedition) {
         if (gameState.crate && gameState.crate.wires >= minWires && gameState.crate.generators >= minGens) {
             console.log("Requirements met! Launching...");
 
-            // 1. Advance stage counter to Stage 1 (Poughkeepsie)
+            // === STAGE 1 LAUNCH RESET ===
             gameState.meta.currentStage = 1;
             gameState.meta.stage1CrateUnpacked = false;
             gameState.meta.stage1CrisisTriggered = false;
             gameState.meta.stage1FlumeWheelUnlocked = false;
+            gameState.meta.hydroOnline = false;
+            gameState.meta.shaftRpm = 0;
+            gameState.meta.siltDecayAccumulator = 0;
+            gameState.meta.clearGratesCooldown = 0;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -214,6 +218,25 @@ if (btnRetrofitFlumeStage1) {
 
         enforceBoundaries();
         writeLog("\u26A0\uFE0F [SYSTEM] Dropping iron intake vanes into Hudson current (30s). Heavy shaft vibration building. Push remaining Wardenclyffe gear to redline before coupling!", "system");
+        renderUI();
+    });
+}
+
+// === STAGE 1: CLEAR INTAKE GRATES ACTION ===
+const btnClearGratesStage1 = document.getElementById("btn-clear-grates");
+if (btnClearGratesStage1) {
+    btnClearGratesStage1.addEventListener("click", () => {
+        if (gameState.meta.currentStage !== 1) return;
+        if (!gameState.meta.hydroOnline) return;
+        if ((gameState.meta.clearGratesCooldown || 0) > 0) return;
+
+        const currentRpm = gameState.meta.shaftRpm || 0;
+        if (currentRpm >= 120) return;
+
+        gameState.meta.shaftRpm = Math.min(120, currentRpm + 6);
+        gameState.meta.clearGratesCooldown = 1;
+
+        writeFlavorLog("clearGrates", "action");
         renderUI();
     });
 }

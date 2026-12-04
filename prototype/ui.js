@@ -75,12 +75,14 @@ const markerVictory = document.getElementById("marker-victory");
 const stationTitle = document.getElementById("station-title");
 const btnUnpackCrate = document.getElementById("btn-unpack-crate");
 const btnRetrofitFlumeWheel = document.getElementById("btn-retrofit-flume-wheel");
+const btnClearGrates = document.getElementById("btn-clear-grates");
 const stage1Container = document.getElementById("stage-1-container");
 
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
 const footWiring = document.getElementById("foot-wiring");
 const footGeneration = document.getElementById("foot-generation");
+const footMomentum = document.getElementById("foot-momentum");
 const footLoom = document.getElementById("foot-loom");
 const footThreat = document.getElementById("foot-threat");
 const footDefenses = document.getElementById("foot-defenses");
@@ -254,6 +256,7 @@ function renderUI() {
         const s1UnpackBtn = document.getElementById("btn-unpack-crate");
         const s1ForgeBtn = document.getElementById("btn-forge");
         const s1FlumeBtn = document.getElementById("btn-retrofit-flume-wheel");
+        const s1ClearGratesBtn = document.getElementById("btn-clear-grates");
 
         if (s1Container) s1Container.classList.remove("hidden");
 
@@ -284,7 +287,7 @@ function renderUI() {
 
         // === STAGE 1 FLUME RETROFIT BUTTON & LIVE TIMER DISPLAY ===
         if (s1FlumeBtn) {
-            if (!gameState.meta.stage1FlumeWheelUnlocked || gameState.meta.flumeRetrofitCompleted || gameState.meta.flumeWheelActive) {
+            if (!gameState.meta.stage1FlumeWheelUnlocked || gameState.meta.flumeRetrofitCompleted || gameState.meta.flumeWheelActive || gameState.meta.hydroOnline) {
                 s1FlumeBtn.classList.add("hidden");
                 s1FlumeBtn.disabled = true;
             } else if (gameState.meta.flumeRetrofitActive) {
@@ -302,29 +305,69 @@ function renderUI() {
             }
         }
 
+        // === STAGE 1 CLEAR INTAKE GRATES BUTTON VISIBILITY & DIMMING ===
+        const currentRpm = Math.max(0, Math.min(120, gameState.meta.shaftRpm || 0));
+        const cooldownLeft = gameState.meta.clearGratesCooldown || 0;
+
+        if (s1ClearGratesBtn) {
+            if (gameState.meta.hydroOnline) {
+                s1ClearGratesBtn.classList.remove("hidden");
+                const isDimmedOrLocked = (cooldownLeft > 0) || (currentRpm >= 120);
+                s1ClearGratesBtn.disabled = isDimmedOrLocked;
+                s1ClearGratesBtn.style.opacity = isDimmedOrLocked ? "0.35" : "1";
+            } else {
+                s1ClearGratesBtn.classList.add("hidden");
+                s1ClearGratesBtn.disabled = true;
+                s1ClearGratesBtn.style.opacity = "1";
+            }
+        }
+
         if (elMaxJoules) {
             elMaxJoules.classList.remove("hidden");
             elMaxJoules.innerText = `/ ${Math.floor(gameState.caps.joulesMax)}`;
         }
 
+        // === STAGE 1 3RD STAT CARD & RPM COLOR STYLING ===
         if (elDynamicLabel && elMachines) {
-            if (gameState.meta.flumeWheelActive) {
-                elDynamicLabel.innerText = "FLUME WHEEL";
-                elMachines.innerText = 1;
-            } else if (gameState.meta.stage0_ideologicalChoice === "A") {
-                elDynamicLabel.innerText = "AC GENS";
-                elMachines.innerText = gameState.structures.acGenerators || 0;
+            if (gameState.meta.hydroOnline) {
+                elDynamicLabel.innerText = "PRIMARY HYDRO-DRIVE";
+                elMachines.innerText = `${Math.round(currentRpm)} RPM`;
+
+                const rpmRatio = currentRpm / 120;
+                if (rpmRatio >= 0.75) {
+                    elMachines.style.color = "#00f0ff";
+                    elMachines.style.textShadow = "0 0 8px rgba(0, 240, 255, 0.65)";
+                } else if (rpmRatio >= 0.25) {
+                    elMachines.style.color = "";
+                    elMachines.style.textShadow = "";
+                } else {
+                    elMachines.style.color = "#ff4d4d";
+                    elMachines.style.textShadow = "none";
+                }
             } else {
-                elDynamicLabel.innerText = "LEYDEN JARS";
-                elMachines.innerText = gameState.structures.leydenJars || 0;
+                elMachines.style.color = "";
+                elMachines.style.textShadow = "";
+                if (gameState.meta.flumeWheelActive) {
+                    elDynamicLabel.innerText = "FLUME WHEEL";
+                    elMachines.innerText = 1;
+                } else if (gameState.meta.stage0_ideologicalChoice === "A") {
+                    elDynamicLabel.innerText = "AC GENS";
+                    elMachines.innerText = gameState.structures.acGenerators || 0;
+                } else {
+                    elDynamicLabel.innerText = "LEYDEN JARS";
+                    elMachines.innerText = gameState.structures.leydenJars || 0;
+                }
             }
         }
 
-        const s1PassiveRate = gameState.meta.flumeWheelActive
-            ? 50
-            : ((gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
-                ? ((gameState.structures.acGenerators || 0) * 5)
-                : 0);
+        // === STAGE 1 PASSIVE GENERATION & FOOTER MOMENTUM READOUT ===
+        const s1PassiveRate = gameState.meta.hydroOnline
+            ? Number(((currentRpm / 120) * 60).toFixed(1))
+            : (gameState.meta.flumeWheelActive
+                ? 50
+                : ((gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
+                    ? ((gameState.structures.acGenerators || 0) * 5)
+                    : 0));
 
         if (footGeneration) {
             if (s1PassiveRate > 0) {
@@ -333,6 +376,17 @@ function renderUI() {
                 footGeneration.className = "text-special";
             } else {
                 footGeneration.classList.add("hidden");
+            }
+        }
+
+        if (footMomentum) {
+            if (gameState.meta.hydroOnline) {
+                const momentumPct = Math.round((currentRpm / 120) * 100);
+                footMomentum.classList.remove("hidden");
+                footMomentum.innerText = `MOMENTUM: ${momentumPct}%`;
+            } else {
+                footMomentum.classList.add("hidden");
+                footMomentum.innerText = "";
             }
         }
 
@@ -364,6 +418,16 @@ function renderUI() {
 
         return;
     }
+
+    // Reset Stage 1 hydro styles/footer when outside Stage 1
+    if (elMachines) {
+        elMachines.style.color = "";
+        elMachines.style.textShadow = "";
+    }
+    if (footMomentum) {
+        footMomentum.classList.add("hidden");
+        footMomentum.innerText = "";
+    }    
 
     // Always show the current energy storage ceiling layout
     if (elMaxJoules) {
