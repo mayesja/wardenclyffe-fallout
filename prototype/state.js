@@ -83,10 +83,15 @@ const gameState = {
         departureMorseDecoded: false,              // Stage 0 departure Morse signal decoded flag
         stage0_ideologicalChoice: null,            // Permanent path choice: "A" (AC) or "B" (DC)
         capacitorOvercharged: false,               // One-time emergency dump flag
+        // === STAGE 1 FLUME RETROFIT STATE FLAGS ===
         stage1CrateUnpacked: false,                // Tracks whether Poughkeepsie crate has been unpacked
-        stage1CrisisTriggered: false,              // Tracks whether Path A/B opening crisis alert has fired
+        stage1CrisisTriggered: false,              // Tracks whether Stage 1 100-wire alert has fired
         stage1FlumeWheelUnlocked: false,           // Tracks whether [ RETROFIT FLUME WHEEL ] is unlocked
-        logIncrementId: 0                          // Terminal log counter ID
+        flumeRetrofitActive: false,                // Tracks whether the 30s flume retrofit timer is running
+        flumeRetrofitRemaining: 0,               // Seconds remaining in the 30s flume retrofit countdown
+        flumeRetrofitCompleted: false,             // Tracks whether the 30s flume retrofit has finished
+        flumeWheelActive: false,                   // Tracks whether the hydro flume wheel is online (+50J/s)
+        logIncrementId: 0,                         // Terminal log counter ID
     },
     // Core game resource balances
     resources: {
@@ -201,18 +206,28 @@ setInterval(() => {
     }
 
     // --------------------------------------
-    // Part B: Passive Generation Accumulation
-    // --------------------------------------
+    // === STAGE 1 PASSIVE GENERATION ACCUMULATION ===
     let generatedJoules = 0;
-    
-    if (gameState.meta.stage0_ideologicalChoice === "A") {
-        const acGens = gameState.structures.acGenerators || 0;
-        generatedJoules = acGens * 5; 
+
+    if (gameState.meta.currentStage === 1) {
+        if (gameState.meta.flumeWheelActive) {
+            generatedJoules = 50;
+        } else if (gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked) {
+            const acGens = gameState.structures.acGenerators || 0;
+            generatedJoules = acGens * 5;
+        } else {
+            generatedJoules = 0;
+        }
     } else {
-        const activeTurbines = gameState.structures.turbines ? gameState.structures.turbines.count : 0;
-        generatedJoules = activeTurbines * 1; 
+        if (gameState.meta.stage0_ideologicalChoice === "A") {
+            const acGens = gameState.structures.acGenerators || 0;
+            generatedJoules = acGens * 5;
+        } else {
+            const activeTurbines = gameState.structures.turbines ? gameState.structures.turbines.count : 0;
+            generatedJoules = activeTurbines * 1;
+        }
     }
-    
+
     gameState.resources.joules += generatedJoules;
 
     // --------------------------------------
@@ -366,6 +381,48 @@ setInterval(() => {
         }
     }
 
+    // === STAGE 1 FLUME RETROFIT 30S COUNTDOWN ===
+    if (gameState.meta.currentStage === 1 && gameState.meta.flumeRetrofitActive && !gameState.meta.flumeRetrofitCompleted) {
+        if (typeof gameState.meta.flumeRetrofitRemaining !== "number" || isNaN(gameState.meta.flumeRetrofitRemaining)) {
+            gameState.meta.flumeRetrofitRemaining = 30;
+        }
+
+        gameState.meta.flumeRetrofitRemaining--;
+
+        if (gameState.meta.flumeRetrofitRemaining <= 0) {
+            gameState.meta.flumeRetrofitRemaining = 0;
+            gameState.meta.flumeRetrofitActive = false;
+            gameState.meta.flumeRetrofitCompleted = true;
+            gameState.meta.flumeWheelActive = true;
+
+            if (gameState.structures) {
+                if (gameState.structures.turbines) gameState.structures.turbines.count = 0;
+                gameState.structures.acGenerators = 0;
+                gameState.structures.leydenJars = 0;
+                gameState.structures.faradayCages = 0;
+                if (gameState.structures.junctionBox) {
+                    gameState.structures.junctionBox.built = false;
+                    gameState.structures.junctionBox.count = 0;
+                }
+                if (gameState.structures.automatedLoom) {
+                    gameState.structures.automatedLoom.built = false;
+                    gameState.structures.automatedLoom.count = 0;
+                    gameState.structures.automatedLoom.tensionSetting = "off";
+                    gameState.structures.automatedLoom.isBroken = false;
+                }
+            }
+
+            gameState.caps.joulesMax = 2000;
+            enforceBoundaries();
+
+            if (gameState.meta.stage0_ideologicalChoice === "A") {
+                writeLog("\uD83D\uDCA5 [ALERT] Flume drive coupled! Sudden hydraulic torque surges back through the bus-bar. Imported AC Generators sheared and burned out. Hydro-intake now sole passive source.", "warning");
+            } else {
+                writeLog("\uD83D\uDCA5 [ALERT] Flume drive coupled! Violent shaft vibration shatters the glass Leyden Jar banks. Acid and brine lost to the floorboards. Hydro-intake now sole passive source.", "warning");
+            }
+        }
+    }
+
     // --------------------------------------
     // Part G: Win Condition Evaluation
     // --------------------------------------
@@ -397,24 +454,18 @@ setInterval(() => {
     renderUI();
 }, SYSTEM_TICK_RATE_MS);
 
-// === STAGE 1 CRISIS THRESHOLD EVALUATOR ===
+// === STAGE 1 UNIFIED 100-WIRE THRESHOLD EVALUATOR ===
 function checkStage1OpeningCrisis() {
     if (!gameState.meta || gameState.meta.currentStage !== 1) return;
     if (!gameState.meta.stage1CrateUnpacked) return;
-    if (gameState.meta.stage1CrisisTriggered) return;
+    if (gameState.meta.stage1FlumeWheelUnlocked) return;
 
-    const isPathA = gameState.meta.stage0_ideologicalChoice === "A";
     const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
-    const currentJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
 
-    if (isPathA && currentWiring >= 100) {
+    if (currentWiring >= 100) {
         gameState.meta.stage1CrisisTriggered = true;
         gameState.meta.stage1FlumeWheelUnlocked = true;
-        writeLog("\u26A0\uFE0F [ALERT] WAREHOUSE CAPACITY REACHED. 100/100 Heavy Spools stored. AC Generators redlining. Excess power venting. High-throughput hydro machinery required to advance.", "warning");
-    } else if (!isPathA && currentJoules < 10) {
-        gameState.meta.stage1CrisisTriggered = true;
-        gameState.meta.stage1FlumeWheelUnlocked = true;
-        writeLog("\u26A0\uFE0F [ALERT] RESERVES CRITICAL. Leyden Jar Banks exhausted. Passive generation is zero. Hydraulic river intake required to establish power baseline.", "warning");
+        writeLog("\u26A1 [UNLOCK] 100 Copper Spools staged. Enough heavy gauge to rig the river intake. [ RETROFIT FLUME WHEEL ] blueprint unlocked.", "unlock");
     }
 }
 

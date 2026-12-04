@@ -188,11 +188,32 @@ if (btnForgeStage1) {
     }, true);
 }
 
-// === STAGE 1: RETROFIT FLUME WHEEL PLACEHOLDER ===
+// === STAGE 1: RETROFIT FLUME WHEEL CLICK ACTION ===
 const btnRetrofitFlumeStage1 = document.getElementById("btn-retrofit-flume-wheel");
 if (btnRetrofitFlumeStage1) {
     btnRetrofitFlumeStage1.addEventListener("click", () => {
+        if (gameState.meta.currentStage !== 1) return;
         if (!gameState.meta.stage1FlumeWheelUnlocked) return;
+        if (gameState.meta.flumeRetrofitActive || gameState.meta.flumeRetrofitCompleted || gameState.meta.flumeWheelActive) return;
+
+        const retrofitCostWiring = 100;
+        if ((gameState.resources.wiring || 0) < retrofitCostWiring) {
+            writeLog("Insufficient Wiring to retrofit Flume Wheel (requires 100 Wiring).", "warning");
+            renderUI();
+            return;
+        }
+
+        gameState.resources.wiring -= retrofitCostWiring;
+        gameState.meta.flumeRetrofitActive = true;
+        gameState.meta.flumeRetrofitRemaining = 30;
+        gameState.meta.flumeRetrofitCompleted = false;
+
+        btnRetrofitFlumeStage1.disabled = true;
+        btnRetrofitFlumeStage1.style.opacity = "0.85";
+        btnRetrofitFlumeStage1.innerHTML = '<span class="btn-text">[ Retrofitting Flume... 30s ]</span><span class="btn-subtext">Hydro intake coupling in progress — 30s remaining</span>';
+
+        enforceBoundaries();
+        writeLog("\u26A0\uFE0F [SYSTEM] Dropping iron intake vanes into Hudson current (30s). Heavy shaft vibration building. Push remaining Wardenclyffe gear to redline before coupling!", "system");
         renderUI();
     });
 }

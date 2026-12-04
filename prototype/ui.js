@@ -282,14 +282,23 @@ function renderUI() {
             }
         }
 
+        // === STAGE 1 FLUME RETROFIT BUTTON & LIVE TIMER DISPLAY ===
         if (s1FlumeBtn) {
-            if (gameState.meta.stage1FlumeWheelUnlocked) {
-                s1FlumeBtn.classList.remove("hidden");
-                s1FlumeBtn.disabled = false;
-                s1FlumeBtn.style.opacity = "1.0";
-            } else {
+            if (!gameState.meta.stage1FlumeWheelUnlocked || gameState.meta.flumeRetrofitCompleted || gameState.meta.flumeWheelActive) {
                 s1FlumeBtn.classList.add("hidden");
                 s1FlumeBtn.disabled = true;
+            } else if (gameState.meta.flumeRetrofitActive) {
+                const remainingSecs = Math.max(1, gameState.meta.flumeRetrofitRemaining || 30);
+                s1FlumeBtn.classList.remove("hidden");
+                s1FlumeBtn.disabled = true;
+                s1FlumeBtn.style.opacity = "0.85";
+                s1FlumeBtn.innerHTML = `<span class="btn-text">[ Retrofitting Flume... ${remainingSecs}s ]</span><span class="btn-subtext">Hydro intake coupling in progress — ${remainingSecs}s remaining</span>`;
+            } else {
+                const has100Wiring = (gameState.resources.wiring || 0) >= 100;
+                s1FlumeBtn.classList.remove("hidden");
+                s1FlumeBtn.disabled = !has100Wiring;
+                s1FlumeBtn.style.opacity = has100Wiring ? "1.0" : "0.35";
+                s1FlumeBtn.innerHTML = '<span class="btn-text">[ RETROFIT FLUME WHEEL ]</span><span class="btn-subtext">Cost: 100 Wiring — 30s hydro coupling</span>';
             }
         }
 
@@ -299,7 +308,10 @@ function renderUI() {
         }
 
         if (elDynamicLabel && elMachines) {
-            if (gameState.meta.stage0_ideologicalChoice === "A") {
+            if (gameState.meta.flumeWheelActive) {
+                elDynamicLabel.innerText = "FLUME WHEEL";
+                elMachines.innerText = 1;
+            } else if (gameState.meta.stage0_ideologicalChoice === "A") {
                 elDynamicLabel.innerText = "AC GENS";
                 elMachines.innerText = gameState.structures.acGenerators || 0;
             } else {
@@ -308,9 +320,11 @@ function renderUI() {
             }
         }
 
-        const s1PassiveRate = (gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
-            ? ((gameState.structures.acGenerators || 0) * 5)
-            : 0;
+        const s1PassiveRate = gameState.meta.flumeWheelActive
+            ? 50
+            : ((gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
+                ? ((gameState.structures.acGenerators || 0) * 5)
+                : 0);
 
         if (footGeneration) {
             if (s1PassiveRate > 0) {
@@ -325,6 +339,9 @@ function renderUI() {
         if (elGridStatus) {
             if (!gameState.meta.stage1CrateUnpacked) {
                 elGridStatus.innerText = "CRATE SEALED";
+                elGridStatus.className = "status-offline";
+            } else if (gameState.meta.flumeRetrofitActive) {
+                elGridStatus.innerText = "RETROFITTING HYDRO";
                 elGridStatus.className = "status-offline";
             } else if (s1PassiveRate > 0) {
                 elGridStatus.innerText = "OPERATIONAL POWERED";
