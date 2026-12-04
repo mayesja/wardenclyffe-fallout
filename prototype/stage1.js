@@ -19,10 +19,25 @@ if (btnLaunchExpedition) {
             gameState.meta.stage1CrateUnpacked = false;
             gameState.meta.stage1CrisisTriggered = false;
             gameState.meta.stage1FlumeWheelUnlocked = false;
+            gameState.meta.flumeRetrofitActive = false;
+            gameState.meta.flumeRetrofitRemaining = 0;
+            gameState.meta.flumeRetrofitCompleted = false;
+            gameState.meta.flumeWheelActive = false;
             gameState.meta.hydroOnline = false;
             gameState.meta.shaftRpm = 0;
             gameState.meta.siltDecayAccumulator = 0;
+            gameState.meta.siltDragAccumulator = 0;
             gameState.meta.clearGratesCooldown = 0;
+            gameState.meta.flumeGateUnlocked = false;
+            gameState.meta.flumeGateMode = "NOMINAL";
+            gameState.meta.siltChoked = false;
+            gameState.meta.escalation100AlertFired = false;
+            gameState.meta.heavyLoomUnlocked = false;
+            gameState.meta.heavyLoomBuilding = false;
+            gameState.meta.heavyLoomBuildRemaining = 0;
+            gameState.meta.heavyLoomBuilt = false;
+            gameState.meta.heavyLoomActive = false;
+            gameState.meta.heavyLoomProgress = 0;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -222,6 +237,43 @@ if (btnRetrofitFlumeStage1) {
     });
 }
 
+// === STAGE 1: FLUME GATE MODE BUTTON ACTIONS ===
+const btnGateRestrictedStage1 = document.getElementById("btn-gate-restricted");
+const btnGateNominalStage1 = document.getElementById("btn-gate-nominal");
+const btnGateWideOpenStage1 = document.getElementById("btn-gate-wide-open");
+
+function setStage1FlumeGateMode(nextMode) {
+    if (gameState.meta.currentStage !== 1 || !gameState.meta.hydroOnline || !gameState.meta.flumeGateUnlocked) return;
+
+    const prevMode = gameState.meta.flumeGateMode;
+    gameState.meta.flumeGateMode = nextMode;
+    gameState.meta.siltDragAccumulator = 0;
+
+    if (prevMode === "WIDE_OPEN" && nextMode !== "WIDE_OPEN") {
+        gameState.meta.siltChoked = false;
+    }
+
+    renderUI();
+}
+
+if (btnGateRestrictedStage1) {
+    btnGateRestrictedStage1.addEventListener("click", () => {
+        setStage1FlumeGateMode("RESTRICTED");
+    });
+}
+
+if (btnGateNominalStage1) {
+    btnGateNominalStage1.addEventListener("click", () => {
+        setStage1FlumeGateMode("NOMINAL");
+    });
+}
+
+if (btnGateWideOpenStage1) {
+    btnGateWideOpenStage1.addEventListener("click", () => {
+        setStage1FlumeGateMode("WIDE_OPEN");
+    });
+}
+
 // === STAGE 1: CLEAR INTAKE GRATES ACTION ===
 const btnClearGratesStage1 = document.getElementById("btn-clear-grates");
 if (btnClearGratesStage1) {
@@ -231,12 +283,101 @@ if (btnClearGratesStage1) {
         if ((gameState.meta.clearGratesCooldown || 0) > 0) return;
 
         const currentRpm = gameState.meta.shaftRpm || 0;
-        if (currentRpm >= 120) return;
+        const wasChoked = Boolean(gameState.meta.siltChoked);
 
-        gameState.meta.shaftRpm = Math.min(120, currentRpm + 6);
+        if (currentRpm < 120) {
+            gameState.meta.shaftRpm = Math.min(120, currentRpm + 6);
+        }
         gameState.meta.clearGratesCooldown = 1;
 
+        if (wasChoked) {
+            gameState.meta.siltChoked = false;
+            writeLog("\u26A1 [SYSTEM] Intake grates cleared. Flume blockage flushed.", "system");
+        }
+
         writeFlavorLog("clearGrates", "action");
+
+        if (!gameState.meta.flumeGateUnlocked && gameState.meta.shaftRpm >= 60) {
+            gameState.meta.flumeGateUnlocked = true;
+            writeLog("\u26A1 [UNLOCK] Iron sluice gears freed from river silt. [ FLUME GATE CONTROLS ] online. Regulate river surge against intake debris.", "unlock");
+        }
+
+        if (!gameState.meta.escalation100AlertFired && gameState.meta.shaftRpm >= 100) {
+            gameState.meta.escalation100AlertFired = true;
+            if (gameState.meta.stage0_ideologicalChoice === "A") {
+                writeLog("\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Unconditioned AC surge howling through Millhouse rafters.  Telegraph lines humming across the valley.", "warning");
+            } else {
+                writeLog("\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Heavy DC load superheating temporary bus-bars.  Current density exceeding local containment.", "warning");
+            }
+        }
+
+        renderUI();
+    });
+}
+
+// === STAGE 1: HEAVY WIRE LOOM BUILD & OFF/ON CONTROLS ===
+const btnBuildHeavyLoomStage1 = document.getElementById("btn-build-heavy-loom");
+const btnHeavyLoomOffStage1 = document.getElementById("btn-heavy-loom-off");
+const btnHeavyLoomOnStage1 = document.getElementById("btn-heavy-loom-on");
+
+if (btnBuildHeavyLoomStage1) {
+    btnBuildHeavyLoomStage1.addEventListener("click", () => {
+        if (gameState.meta.currentStage !== 1) return;
+        if (!gameState.meta.heavyLoomUnlocked || gameState.meta.heavyLoomBuilding || gameState.meta.heavyLoomBuilt) return;
+
+        const requiredJoules = 120;
+        const requiredWiring = 50;
+
+        if ((gameState.resources.joules || 0) < requiredJoules || (gameState.resources.wiring || 0) < requiredWiring) {
+            writeLog("Insufficient resources to build Heavy Wire Loom (requires 120 Joules and 50 Wiring).", "warning");
+            renderUI();
+            return;
+        }
+
+        gameState.resources.joules -= requiredJoules;
+        gameState.resources.wiring -= requiredWiring;
+        gameState.meta.heavyLoomBuilding = true;
+        gameState.meta.heavyLoomBuildRemaining = 5;
+
+        enforceBoundaries();
+        writeLog("\u26A1 [SYSTEM] Coupling Heavy Wire Loom drawing bench to main shaft (5s)...", "system");
+        renderUI();
+    });
+}
+
+if (btnHeavyLoomOffStage1) {
+    btnHeavyLoomOffStage1.addEventListener("click", () => {
+        if (gameState.meta.currentStage !== 1 || !gameState.meta.heavyLoomBuilt) return;
+        gameState.meta.heavyLoomActive = false;
+        gameState.meta.heavyLoomProgress = 0;
+        renderUI();
+    });
+}
+
+if (btnHeavyLoomOnStage1) {
+    btnHeavyLoomOnStage1.addEventListener("click", () => {
+        if (gameState.meta.currentStage !== 1 || !gameState.meta.heavyLoomBuilt) return;
+
+        const currentRpm = typeof gameState.meta.shaftRpm === "number" ? gameState.meta.shaftRpm : 0;
+        const currentJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
+
+        if (currentRpm <= 0) {
+            gameState.meta.heavyLoomActive = false;
+            gameState.meta.heavyLoomProgress = 0;
+            writeLog("\u26A0\uFE0F [ALERT] Drive shaft stalled at 0 RPM! Heavy Wire Loom clutch disengaged and switched to OFF.", "warning");
+            renderUI();
+            return;
+        }
+
+        if (currentJoules < 20) {
+            gameState.meta.heavyLoomActive = false;
+            gameState.meta.heavyLoomProgress = 0;
+            writeLog("\u26A0\uFE0F [ALERT] Bus-bar power depleted! Heavy Wire Loom tripped offline and switched to OFF.", "warning");
+            renderUI();
+            return;
+        }
+
+        gameState.meta.heavyLoomActive = true;
         renderUI();
     });
 }

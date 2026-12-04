@@ -76,6 +76,7 @@ const LOOM_UPGRADE_CONFIG = [
 
 const gameState = {
     // Narrative, progression, & system metadata
+    // Narrative, progression, & system metadata
     meta: {
         currentStage: 0,                           // Tracks current story/engine stage
         saveVersion: "1.0.0",                      // Schema version for future save systems
@@ -95,14 +96,28 @@ const gameState = {
         flumeRetrofitActive: false,                // Tracks whether the 30s flume retrofit timer is running
         flumeRetrofitRemaining: 0,               // Seconds remaining in the 30s flume retrofit countdown
         flumeRetrofitCompleted: false,             // Tracks whether the 30s flume retrofit has finished
-// === STAGE 1 HYDRO-DRIVE STATE IN META ===
+        // === STAGE 1 HYDRO-DRIVE STATE IN META ===
         flumeWheelActive: false,                   // Tracks whether the hydro flume wheel is online
         hydroOnline: false,                        // True once 30s flume retrofit finishes in Stage 1
         shaftRpm: 0,                               // Live hydro shaft speed (0 to 120 RPM)
-        siltDecayAccumulator: 0,                   // 1Hz tick counter for 2-second silt drag decay
+        siltDecayAccumulator: 0,                   // 1Hz tick counter for silt drag decay
+        siltDragAccumulator: 0,                    // 1Hz tick counter for gate silt drag
         clearGratesCooldown: 0,                    // Remaining seconds on [ CLEAR INTAKE GRATES ] cooldown
-        logIncrementId: 0,                         // Terminal log counter ID
+        // === STAGE 1 FLUME GATE & ESCALATION STATE ===
+        flumeGateUnlocked: false,                  // Unlocks flume gate controls once shaftRpm >= 60
+        flumeGateMode: "NOMINAL",                  // Active gate mode: "RESTRICTED", "NOMINAL", or "WIDE_OPEN"
+        siltChoked: false,                         // True when WIDE_OPEN suffers a silt choke
+        escalation100AlertFired: false,            // Ensures 100+ RPM AC/DC alert fires only once
+        // === STAGE 1 HEAVY WIRE LOOM STATE ===
+        heavyLoomUnlocked: false,                  // Unlocks at 1,000J once hydroOnline is true in Stage 1
+        heavyLoomBuilding: false,                  // True while 5-second Heavy Wire Loom build timer runs
+        heavyLoomBuildRemaining: 0,                // Seconds remaining in Heavy Wire Loom construction
+        heavyLoomBuilt: false,                     // True once Heavy Wire Loom construction completes
+        heavyLoomActive: false,                    // True when switched ON, false when switched OFF
+        heavyLoomProgress: 0,                      // Accumulates 0 to 2.0 seconds of RPM-scaled progress
+        logIncrementId: 0                          // Terminal log counter ID                       // Terminal log counter ID
     },
+
     // Core game resource balances
     resources: {
         joules: 0.0,                               // Raw electrical energy balance
@@ -215,19 +230,125 @@ setInterval(() => {
         return;
     }
 
-    // === STAGE 1 HYDRO COOLDOWN & SILT DECAY CLOCK ===
+    // === STAGE 1 HYDRO COOLDOWN, GATE DYNAMICS & ESCALATION CLOCK ===
     if (typeof gameState.meta.clearGratesCooldown === "number" && gameState.meta.clearGratesCooldown > 0) {
         gameState.meta.clearGratesCooldown = Math.max(0, gameState.meta.clearGratesCooldown - 1);
     }
 
     if (gameState.meta.currentStage === 1 && gameState.meta.hydroOnline) {
-        gameState.meta.siltDecayAccumulator = (gameState.meta.siltDecayAccumulator || 0) + 1;
-        if (gameState.meta.siltDecayAccumulator >= 2) {
+        const gateMode = gameState.meta.flumeGateMode || "NOMINAL";
+        const isChoked = Boolean(gameState.meta.siltChoked);
+        let rpm = typeof gameState.meta.shaftRpm === "number" ? gameState.meta.shaftRpm : 0;
+
+        if (gateMode === "NOMINAL") {
+            gameState.meta.siltDragAccumulator = (gameState.meta.siltDragAccumulator || 0) + 1;
+            if (gameState.meta.siltDragAccumulator >= 2) {
+                gameState.meta.siltDragAccumulator = 0;
+                rpm -= 1;
+            }
+            if (!isChoked && rpm > 60) {
+                rpm -= 1;
+            }
             gameState.meta.siltDecayAccumulator = 0;
-            gameState.meta.shaftRpm = Math.max(0, (gameState.meta.shaftRpm || 0) - 1);
+        } else if (gateMode === "RESTRICTED") {
+            gameState.meta.siltDragAccumulator = (gameState.meta.siltDragAccumulator || 0) + 1;
+            if (gameState.meta.siltDragAccumulator >= 4) {
+                gameState.meta.siltDragAccumulator = 0;
+                rpm -= 1;
+            }
+            if (!isChoked && rpm > 30) {
+                rpm -= 1;
+            }
+            gameState.meta.siltDecayAccumulator = 0;
+        } else if (gateMode === "WIDE_OPEN") {
+            gameState.meta.siltDragAccumulator = 0;
+            gameState.meta.siltDecayAccumulator = 0;
+
+            if (!isChoked) {
+                if (Math.random() < 0.10) {
+                    gameState.meta.siltChoked = true;
+                    writeLog("\u26A0\uFE0F [ALERT] Heavy river debris choking wide-open flume gate! RPM climb stalled\u2014clear intake grates to flush blockage.", "warning");
+                } else {
+                    rpm += 2;
+                }
+            } else {
+                rpm -= 2;
+            }
+        }
+
+        gameState.meta.shaftRpm = Math.max(0, Math.min(120, rpm));
+
+        if (!gameState.meta.flumeGateUnlocked && gameState.meta.shaftRpm >= 60) {
+            gameState.meta.flumeGateUnlocked = true;
+            writeLog("\u26A1 [UNLOCK] Iron sluice gears freed from river silt. [ FLUME GATE CONTROLS ] online. Regulate river surge against intake debris.", "unlock");
+        }
+
+        if (!gameState.meta.escalation100AlertFired && gameState.meta.shaftRpm >= 100) {
+            gameState.meta.escalation100AlertFired = true;
+            if (gameState.meta.stage0_ideologicalChoice === "A") {
+                writeLog("\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Unconditioned AC surge howling through Millhouse rafters.  Telegraph lines humming across the valley.", "warning");
+            } else {
+                writeLog("\u26A0\uFE0F  [ALERT] Shaft at 100+ RPM!  Heavy DC load superheating temporary bus-bars.  Current density exceeding local containment.", "warning");
+            }
         }
     } else {
         gameState.meta.siltDecayAccumulator = 0;
+        gameState.meta.siltDragAccumulator = 0;
+    }
+
+// === STAGE 1 HEAVY WIRE LOOM 5S BUILD TIMER & 1HZ OPERATION ===
+    if (gameState.meta.currentStage === 1) {
+        if (gameState.meta.heavyLoomBuilding) {
+            gameState.meta.heavyLoomBuildRemaining = Math.max(0, (gameState.meta.heavyLoomBuildRemaining || 0) - 1);
+            if (gameState.meta.heavyLoomBuildRemaining <= 0) {
+                gameState.meta.heavyLoomBuildRemaining = 0;
+                gameState.meta.heavyLoomBuilding = false;
+                gameState.meta.heavyLoomBuilt = true;
+                gameState.meta.heavyLoomActive = false;
+                gameState.meta.heavyLoomProgress = 0;
+                writeLog("\u26A1 [SYSTEM] Heavy Wire Loom coupled to main drive shaft. Standing by in OFF mode.", "system");
+            }
+        }
+
+        if (gameState.meta.heavyLoomBuilt && gameState.meta.heavyLoomActive) {
+            const currentRpmForLoom = typeof gameState.meta.shaftRpm === "number" ? gameState.meta.shaftRpm : 0;
+            const currentJoulesForLoom = gameState.resources ? (gameState.resources.joules || 0) : 0;
+
+            if (currentRpmForLoom <= 0) {
+                gameState.meta.heavyLoomActive = false;
+                gameState.meta.heavyLoomProgress = 0;
+                writeLog("\u26A0\uFE0F [ALERT] Drive shaft stalled at 0 RPM! Heavy Wire Loom clutch disengaged and switched to OFF.", "warning");
+            } else if (currentJoulesForLoom < 20) {
+                gameState.meta.heavyLoomActive = false;
+                gameState.meta.heavyLoomProgress = 0;
+                writeLog("\u26A0\uFE0F [ALERT] Bus-bar power depleted! Heavy Wire Loom tripped offline and switched to OFF.", "warning");
+            } else {
+                const wiringCap = (gameState.caps && typeof gameState.caps.wireStorageCap === "number") ? gameState.caps.wireStorageCap : 100;
+                const currentWiringCount = gameState.resources.wiring || 0;
+
+                if (currentWiringCount < wiringCap) {
+                    gameState.resources.joules -= 20;
+                    const clampedRpm = Math.max(0, Math.min(120, currentRpmForLoom));
+                    gameState.meta.heavyLoomProgress = (gameState.meta.heavyLoomProgress || 0) + (clampedRpm / 120);
+
+                    while (gameState.meta.heavyLoomProgress >= 2 && gameState.resources.wiring < wiringCap) {
+                        gameState.meta.heavyLoomProgress -= 2;
+                        gameState.resources.wiring = Math.min(wiringCap, (gameState.resources.wiring || 0) + 1);
+                    }
+                }
+
+                // DC Path Mechanical Drag (-1 RPM/s while heavyLoomActive is true)
+                if (gameState.meta.stage0_ideologicalChoice !== "A") {
+                    const nextRpmAfterDrag = Math.max(0, (gameState.meta.shaftRpm || 0) - 1);
+                    gameState.meta.shaftRpm = nextRpmAfterDrag;
+                    if (nextRpmAfterDrag <= 0) {
+                        gameState.meta.heavyLoomActive = false;
+                        gameState.meta.heavyLoomProgress = 0;
+                        writeLog("\u26A0\uFE0F [ALERT] Drive shaft stalled at 0 RPM! Heavy Wire Loom clutch disengaged and switched to OFF.", "warning");
+                    }
+                }
+            }
+        }
     }
 
     // === STAGE 1 PASSIVE GENERATION ACCUMULATION ===
@@ -424,7 +545,12 @@ setInterval(() => {
             gameState.meta.hydroOnline = true;
             gameState.meta.shaftRpm = 24;
             gameState.meta.siltDecayAccumulator = 0;
+            gameState.meta.siltDragAccumulator = 0;
             gameState.meta.clearGratesCooldown = 0;
+            gameState.meta.flumeGateUnlocked = false;
+            gameState.meta.flumeGateMode = "NOMINAL";
+            gameState.meta.siltChoked = false;
+            gameState.meta.escalation100AlertFired = false;
 
             if (gameState.structures) {
                 if (gameState.structures.turbines) gameState.structures.turbines.count = 0;
@@ -452,7 +578,7 @@ setInterval(() => {
                 writeLog("\uD83D\uDCA5 [ALERT] Flume drive coupled! Violent shaft vibration shatters the glass Leyden Jar banks. Acid and brine lost to the floorboards. Hydro-intake now sole passive source.", "warning");
             }
 
-            writeLog("\u26A1 [SYSTEM] Hudson drive shaft engaged. Kinetic Momentum tracking online (20% RPM). River silt causing intake drag\u2014clear grates to build shaft speed.", "system");
+            writeLog("\u26A1 [SYSTEM] Hudson drive shaft engaged. Primary bus-bar capacity expanded to 2kJ. Kinetic Momentum tracking online (20% RPM). River silt causing intake drag\u2014clear grates to build shaft speed.", "system");
         }
     }
 
@@ -481,10 +607,21 @@ setInterval(() => {
         checkDepartureMorseTrigger();
     }
 
-    // === STAGE 1 OPENING CRISIS THRESHOLD CHECK ===
+    // === STAGE 1 OPENING CRISIS & HEAVY WIRE LOOM UNLOCK CHECKS ===
     checkStage1OpeningCrisis();
 
+    if (
+        gameState.meta.currentStage === 1 &&
+        gameState.meta.hydroOnline &&
+        !gameState.meta.heavyLoomUnlocked &&
+        (gameState.resources.joules || 0) >= 1000
+    ) {
+        gameState.meta.heavyLoomUnlocked = true;
+        writeLog("\uD83D\uDD0C [UNLOCK] Water-driven drawing bench coupled to main shaft. [ HEAVY WIRE LOOM ] ready to convert river wattage into heavy spools.", "unlock");
+    }
+
     renderUI();
+    
 }, SYSTEM_TICK_RATE_MS);
 
 // === STAGE 1 UNIFIED 100-WIRE THRESHOLD EVALUATOR ===

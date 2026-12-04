@@ -354,3 +354,26 @@ body {
 #btn-unpack-crate {
     width: 100%;
 }
+
+/* === STAGE 1 FLUME GATE CONTROLS LAYOUT === */
+#flume-gate-controls {
+    margin-top: 10px;
+    width: 100%;
+    max-width: 100%;
+}
+
+#flume-gate-controls .tension-button-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+}
+
+#flume-gate-controls .tension-btn {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 4px;
+    font-size: 0.65rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+

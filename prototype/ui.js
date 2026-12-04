@@ -77,6 +77,18 @@ const btnUnpackCrate = document.getElementById("btn-unpack-crate");
 const btnRetrofitFlumeWheel = document.getElementById("btn-retrofit-flume-wheel");
 const btnClearGrates = document.getElementById("btn-clear-grates");
 const stage1Container = document.getElementById("stage-1-container");
+const flumeGateControls = document.getElementById("flume-gate-controls");
+const flumeGateModeLabel = document.getElementById("flume-gate-mode-label");
+const btnGateRestricted = document.getElementById("btn-gate-restricted");
+const btnGateNominal = document.getElementById("btn-gate-nominal");
+const btnGateWideOpen = document.getElementById("btn-gate-wide-open");
+
+// === STAGE 1 HEAVY WIRE LOOM DOM ELEMENT SELECTORS ===
+const btnBuildHeavyLoom = document.getElementById("btn-build-heavy-loom");
+const heavyLoomControls = document.getElementById("heavy-loom-controls");
+const heavyLoomStatusLabel = document.getElementById("heavy-loom-status-label");
+const btnHeavyLoomOff = document.getElementById("btn-heavy-loom-off");
+const btnHeavyLoomOn = document.getElementById("btn-heavy-loom-on");
 
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
@@ -322,6 +334,89 @@ function renderUI() {
             }
         }
 
+        // === STAGE 1 FLUME GATE CONTROLS VISIBILITY & ACTIVE STATE ===
+        if (flumeGateControls) {
+            if (gameState.meta.hydroOnline && gameState.meta.flumeGateUnlocked) {
+                flumeGateControls.classList.remove("hidden");
+                const activeMode = gameState.meta.flumeGateMode || "NOMINAL";
+
+                if (flumeGateModeLabel) {
+                    if (activeMode === "RESTRICTED") {
+                        flumeGateModeLabel.innerText = gameState.meta.siltChoked ? "RESTRICTED (CHOKED)" : "RESTRICTED";
+                    } else if (activeMode === "WIDE_OPEN") {
+                        flumeGateModeLabel.innerText = gameState.meta.siltChoked ? "WIDE OPEN (CHOKED)" : "WIDE OPEN";
+                    } else {
+                        flumeGateModeLabel.innerText = gameState.meta.siltChoked ? "NOMINAL (CHOKED)" : "NOMINAL";
+                    }
+                }
+
+                if (btnGateRestricted) {
+                    const isActive = activeMode === "RESTRICTED";
+                    btnGateRestricted.classList.toggle("active", isActive);
+                    btnGateRestricted.style.opacity = isActive ? "1.0" : "0.75";
+                }
+                if (btnGateNominal) {
+                    const isActive = activeMode === "NOMINAL";
+                    btnGateNominal.classList.toggle("active", isActive);
+                    btnGateNominal.style.opacity = isActive ? "1.0" : "0.75";
+                }
+                if (btnGateWideOpen) {
+                    const isActive = activeMode === "WIDE_OPEN";
+                    btnGateWideOpen.classList.toggle("active", isActive);
+                    btnGateWideOpen.style.opacity = isActive ? "1.0" : "0.75";
+                }
+            } else {
+                flumeGateControls.classList.add("hidden");
+            }
+        }
+
+        // === STAGE 1 HEAVY WIRE LOOM BUILD BUTTON & OFF/ON CONTROLS ===
+        const heavyLoomUnlocked = Boolean(gameState.meta.heavyLoomUnlocked);
+        const heavyLoomBuilding = Boolean(gameState.meta.heavyLoomBuilding);
+        const heavyLoomBuildRemaining = Math.max(0, gameState.meta.heavyLoomBuildRemaining || 0);
+        const heavyLoomBuilt = Boolean(gameState.meta.heavyLoomBuilt);
+        const heavyLoomActive = Boolean(gameState.meta.heavyLoomActive);
+
+        if (btnBuildHeavyLoom) {
+            if (heavyLoomUnlocked && !heavyLoomBuilt) {
+                btnBuildHeavyLoom.classList.remove("hidden");
+                if (heavyLoomBuilding) {
+                    btnBuildHeavyLoom.disabled = true;
+                    btnBuildHeavyLoom.style.opacity = "0.85";
+                    btnBuildHeavyLoom.innerHTML = `<span class="btn-text">[ Building Heavy Loom... ${heavyLoomBuildRemaining}s ]</span><span class="btn-subtext">Coupling heavy wire drawing bench to drive shaft</span>`;
+                } else {
+                    const canAffordHeavyLoom = (gameState.resources.joules || 0) >= 120 && (gameState.resources.wiring || 0) >= 50;
+                    btnBuildHeavyLoom.disabled = !canAffordHeavyLoom;
+                    btnBuildHeavyLoom.style.opacity = canAffordHeavyLoom ? "1.0" : "0.35";
+                    btnBuildHeavyLoom.innerHTML = '<span class="btn-text">[ BUILD HEAVY WIRE LOOM ] (120J, 50W)</span><span class="btn-subtext">Cost: 120 Joules + 50 Wiring — 5s build</span>';
+                }
+            } else {
+                btnBuildHeavyLoom.classList.add("hidden");
+                btnBuildHeavyLoom.disabled = true;
+            }
+        }
+
+        if (heavyLoomControls) {
+            if (heavyLoomBuilt) {
+                heavyLoomControls.classList.remove("hidden");
+                if (heavyLoomStatusLabel) {
+                    heavyLoomStatusLabel.innerText = heavyLoomActive ? "HEAVY WIRE LOOM: ON" : "HEAVY WIRE LOOM: OFF";
+                    heavyLoomStatusLabel.className = heavyLoomActive ? "status-online" : "text-danger";
+                }
+                if (btnHeavyLoomOff) {
+                    const isOffActive = !heavyLoomActive;
+                    btnHeavyLoomOff.classList.toggle("active", isOffActive);
+                    btnHeavyLoomOff.style.opacity = isOffActive ? "1.0" : "0.75";
+                }
+                if (btnHeavyLoomOn) {
+                    btnHeavyLoomOn.classList.toggle("active", heavyLoomActive);
+                    btnHeavyLoomOn.style.opacity = heavyLoomActive ? "1.0" : "0.75";
+                }
+            } else {
+                heavyLoomControls.classList.add("hidden");
+            }
+        }
+
         if (elMaxJoules) {
             elMaxJoules.classList.remove("hidden");
             elMaxJoules.innerText = `/ ${Math.floor(gameState.caps.joulesMax)}`;
@@ -419,7 +514,13 @@ function renderUI() {
         return;
     }
 
-    // Reset Stage 1 hydro styles/footer when outside Stage 1
+    // Reset Stage 1 hydro & Heavy Wire Loom styles/footer when outside Stage 1
+    if (flumeGateControls) {
+        flumeGateControls.classList.add("hidden");
+    }
+    if (heavyLoomControls) {
+        heavyLoomControls.classList.add("hidden");
+    }
     if (elMachines) {
         elMachines.style.color = "";
         elMachines.style.textShadow = "";
@@ -427,7 +528,7 @@ function renderUI() {
     if (footMomentum) {
         footMomentum.classList.add("hidden");
         footMomentum.innerText = "";
-    }    
+    }
 
     // Always show the current energy storage ceiling layout
     if (elMaxJoules) {

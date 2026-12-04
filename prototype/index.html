@@ -206,8 +206,36 @@
                         </button>
                         <button id="btn-clear-grates" class="brass-btn hidden">
                             <span class="btn-text">[ CLEAR INTAKE GRATES ]</span>
-                            <span class="btn-subtext">Clear river drag  +6 RPM (+5% Momentum)</span>
+                            <span class="btn-subtext">Decrease river drag  +6 RPM (+5% Momentum)</span>
                         </button>
+                        <div id="flume-gate-controls" class="control-card hidden">
+                            <div class="control-header">
+                                <span>◈ FLUME GATE CONTROLS</span>
+                                <span id="flume-gate-mode-label">NOMINAL</span>
+                            </div>
+                            <div class="tension-button-group">
+                                <button id="btn-gate-restricted" class="tension-btn">[ RESTRICTED ]</button>
+                                <button id="btn-gate-nominal" class="tension-btn active">[ NOMINAL ]</button>
+                                <button id="btn-gate-wide-open" class="tension-btn text-danger">[ WIDE OPEN ]</button>
+                            </div>
+                        </div>
+
+                        <!-- === STAGE 1 HEAVY WIRE LOOM === -->
+                        <button id="btn-build-heavy-loom" class="brass-btn btn-special hidden">
+                            <span class="btn-text">[ BUILD HEAVY WIRE LOOM ] (120J, 50W)</span>
+                            <span class="btn-subtext">Cost: 120 Joules + 50 Wiring — 5s build</span>
+                        </button>
+
+                        <div id="heavy-loom-controls" class="control-card hidden">
+                            <div class="control-header">
+                                <span>◈ HEAVY WIRE LOOM</span>
+                                <span id="heavy-loom-status-label">HEAVY WIRE LOOM: OFF</span>
+                            </div>
+                            <div class="tension-button-group">
+                                <button id="btn-heavy-loom-off" class="tension-btn active">[ OFF ]</button>
+                                <button id="btn-heavy-loom-on" class="tension-btn">[ ON ]</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
