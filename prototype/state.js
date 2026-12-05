@@ -115,7 +115,13 @@ const gameState = {
         heavyLoomBuilt: false,                     // True once Heavy Wire Loom construction completes
         heavyLoomActive: false,                    // True when switched ON, false when switched OFF
         heavyLoomProgress: 0,                      // Accumulates 0 to 2.0 seconds of RPM-scaled progress
-        logIncrementId: 0                          // Terminal log counter ID                       // Terminal log counter ID
+        // === STAGE 1 FORK 2 TRANSMISSION STATE ===
+        stage1ForkTriggered: false,                // True once Fork 2 30s decode has triggered in Stage 1
+        stage1ForkDecoding: false,                 // True while 30s Fork 2 decoding countdown is active
+        stage1ForkDecodeTimer: 0,                  // Seconds remaining in Fork 2 30s decode countdown
+        stage1ForkChoiceReady: false,              // True once 30s Fork 2 decode finishes and choice card is ready
+        stage1_forkChoice: null,                   // Locked Fork 2 choice: "AC_1", "AC_2", "DC_1", "DC_2", or null
+        logIncrementId: 0                          // Terminal log counter ID
     },
 
     // Core game resource balances
@@ -127,7 +133,8 @@ const gameState = {
     // Maximum resource storage boundaries
     caps: {
         joulesMax: 100.0,                          // Maximum Joule capacity ceiling
-        wireStorageCap: 20                         // Maximum copper wire storage limit
+        wireStorageCap: 20,                        // Maximum copper wire storage limit
+        wiringMax: 20                              // Maximum wiring cap ceiling (raised to 200 on Heavy Wire Loom build)
     },
     // Upgrade Progression Tier Tracking
     upgrades: {
@@ -197,7 +204,7 @@ let buildCooldownRemaining = 0; // Internal cooldown tracking seconds remaining 
 function enforceBoundaries() {
     // Ensure nested objects exist in gameState
     if (!gameState.resources) gameState.resources = { joules: 0, wiring: 0 };
-    if (!gameState.caps) gameState.caps = { joulesMax: 100, wireStorageCap: 10 };
+    if (!gameState.caps) gameState.caps = { joulesMax: 100, wireStorageCap: 10, wiringMax: 20 };
 
     // Clamp Joules between 0 and joulesMax
     if (gameState.resources.joules < 0) gameState.resources.joules = 0;
@@ -205,10 +212,14 @@ function enforceBoundaries() {
         gameState.resources.joules = gameState.caps.joulesMax;
     }
 
-    // Clamp Wiring between 0 and wireStorageCap
+    // Clamp Wiring between 0 and the active wiring ceiling
+    const effectiveWireCap = Math.max(
+        gameState.caps.wireStorageCap || 0,
+        gameState.caps.wiringMax || 0
+    );
     if (gameState.resources.wiring < 0) gameState.resources.wiring = 0;
-    if (gameState.resources.wiring > gameState.caps.wireStorageCap) {
-        gameState.resources.wiring = gameState.caps.wireStorageCap;
+    if (effectiveWireCap > 0 && gameState.resources.wiring > effectiveWireCap) {
+        gameState.resources.wiring = effectiveWireCap;
     }
 }
 
@@ -306,6 +317,9 @@ setInterval(() => {
                 gameState.meta.heavyLoomBuilt = true;
                 gameState.meta.heavyLoomActive = false;
                 gameState.meta.heavyLoomProgress = 0;
+                gameState.caps.wiringMax = Math.max(gameState.caps.wiringMax || 0, 200);
+                gameState.caps.wireStorageCap = Math.max(gameState.caps.wireStorageCap || 0, 200);
+                enforceBoundaries();
                 writeLog("\u26A1 [SYSTEM] Heavy Wire Loom coupled to main drive shaft. Standing by in OFF mode.", "system");
             }
         }
@@ -323,7 +337,10 @@ setInterval(() => {
                 gameState.meta.heavyLoomProgress = 0;
                 writeLog("\u26A0\uFE0F [ALERT] Bus-bar power depleted! Heavy Wire Loom tripped offline and switched to OFF.", "warning");
             } else {
-                const wiringCap = (gameState.caps && typeof gameState.caps.wireStorageCap === "number") ? gameState.caps.wireStorageCap : 100;
+                const wiringCap = Math.max(
+                    (gameState.caps && typeof gameState.caps.wireStorageCap === "number") ? gameState.caps.wireStorageCap : 100,
+                    (gameState.caps && typeof gameState.caps.wiringMax === "number") ? gameState.caps.wiringMax : 0
+                );
                 const currentWiringCount = gameState.resources.wiring || 0;
 
                 if (currentWiringCount < wiringCap) {
@@ -348,6 +365,10 @@ setInterval(() => {
                     }
                 }
             }
+        }
+
+        if (typeof tickStage1Fork2 === "function") {
+            tickStage1Fork2();
         }
     }
 
@@ -621,7 +642,7 @@ setInterval(() => {
     }
 
     renderUI();
-    
+
 }, SYSTEM_TICK_RATE_MS);
 
 // === STAGE 1 UNIFIED 100-WIRE THRESHOLD EVALUATOR ===

@@ -377,3 +377,31 @@ body {
     white-space: nowrap;
 }
 
+/* === STAGE 1 FORK 2 CHOICE CARD LAYOUT === */
+#stage1-fork2-card {
+    margin-top: 10px;
+    gap: 10px;
+}
+
+#stage1-fork2-card .encounter-alert {
+    font-size: 0.75rem;
+    color: var(--electric-cyan);
+    letter-spacing: 0.05em;
+}
+
+#stage1-fork2-card .encounter-quote {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--amber-bright);
+}
+
+#stage1-fork2-card .encounter-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#stage1-fork2-card .encounter-subtext {
+    font-size: 0.7rem;
+    color: var(--amber-dim);
+}

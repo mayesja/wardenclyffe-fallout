@@ -90,6 +90,14 @@ const heavyLoomStatusLabel = document.getElementById("heavy-loom-status-label");
 const btnHeavyLoomOff = document.getElementById("btn-heavy-loom-off");
 const btnHeavyLoomOn = document.getElementById("btn-heavy-loom-on");
 
+// === STAGE 1 FORK 2 CHOICE CARD SELECTORS ===
+const stage1Fork2Card = document.getElementById("stage1-fork2-card");
+const stage1Fork2Message = document.getElementById("stage1-fork2-message");
+const btnFork2Ac1El = document.getElementById("btn-fork2-ac1");
+const btnFork2Ac2El = document.getElementById("btn-fork2-ac2");
+const btnFork2Dc1El = document.getElementById("btn-fork2-dc1");
+const btnFork2Dc2El = document.getElementById("btn-fork2-dc2");
+
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
 const footWiring = document.getElementById("foot-wiring");
@@ -417,6 +425,47 @@ function renderUI() {
             }
         }
 
+        // === STAGE 1 FORK 2 CHOICE CARD RENDERER ===
+        const fork2ChoiceReady = Boolean(gameState.meta.stage1ForkChoiceReady);
+        const fork2LockedChoice = gameState.meta.stage1_forkChoice;
+        const isPathAForFork2 = gameState.meta.stage0_ideologicalChoice === "A";
+        const canAffordFork2 = (gameState.resources.wiring || 0) >= 100;
+
+        if (stage1Fork2Card) {
+            if (fork2ChoiceReady && !fork2LockedChoice) {
+                stage1Fork2Card.classList.remove("hidden");
+
+                if (stage1Fork2Message) {
+                    stage1Fork2Message.innerText = isPathAForFork2
+                        ? "POUGHKEEPSIE, WE READ YOUR RIVER HARMONICS. WE CAN SUPPLY STEP-UP TRANSFORMER PLANS TO MAXIMIZE YIELD, OR SILT-SHIELDED BUOY SPECS TO HIDE YOUR SIGNAL FROM TRUST GALVANOMETERS. CHOOSE YOUR ARCHITECTURE."
+                        : "POUGHKEEPSIE, YOUR HYDRO-DRIVE OUTPUT IS OUTGROWING LOCAL CAPACITORS. A LOCAL DRAFTSMAN OFFERS OCTET-TRUSS SPECS TO CARVE A BEDROCK VAULT FOR LOCAL STORAGE, OR YOU CAN PATCH INTO EDISON'S STREETLAMP MAINS TO USE THE MUNICIPAL GRID AS YOUR SINK. CHOOSE YOUR ARCHITECTURE.";
+                }
+
+                if (btnFork2Ac1El) {
+                    btnFork2Ac1El.classList.toggle("hidden", !isPathAForFork2);
+                    btnFork2Ac1El.disabled = !canAffordFork2;
+                    btnFork2Ac1El.style.opacity = canAffordFork2 ? "1.0" : "0.35";
+                }
+                if (btnFork2Ac2El) {
+                    btnFork2Ac2El.classList.toggle("hidden", !isPathAForFork2);
+                    btnFork2Ac2El.disabled = !canAffordFork2;
+                    btnFork2Ac2El.style.opacity = canAffordFork2 ? "1.0" : "0.35";
+                }
+                if (btnFork2Dc1El) {
+                    btnFork2Dc1El.classList.toggle("hidden", isPathAForFork2);
+                    btnFork2Dc1El.disabled = !canAffordFork2;
+                    btnFork2Dc1El.style.opacity = canAffordFork2 ? "1.0" : "0.35";
+                }
+                if (btnFork2Dc2El) {
+                    btnFork2Dc2El.classList.toggle("hidden", isPathAForFork2);
+                    btnFork2Dc2El.disabled = !canAffordFork2;
+                    btnFork2Dc2El.style.opacity = canAffordFork2 ? "1.0" : "0.35";
+                }
+            } else {
+                stage1Fork2Card.classList.add("hidden");
+            }
+        }
+
         if (elMaxJoules) {
             elMaxJoules.classList.remove("hidden");
             elMaxJoules.innerText = `/ ${Math.floor(gameState.caps.joulesMax)}`;
@@ -501,7 +550,20 @@ function renderUI() {
             }
         }
 
-        if (gameState.uiState && gameState.uiState.terminalScrolledOut) {
+        if (gameState.combat && gameState.combat.underAttack) {
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+            elAlertBanner.style.backgroundColor = "var(--ember-red)";
+            elAlertText.innerText = `\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (${gameState.combat.attackCountdown || 10}s) \u26A0`;
+        } else if (gameState.meta.stage1ForkDecoding) {
+            const decodeSecs = (typeof gameState.meta.stage1ForkDecodeTimer === "number" && !isNaN(gameState.meta.stage1ForkDecodeTimer))
+                ? gameState.meta.stage1ForkDecodeTimer
+                : 30;
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+            elAlertBanner.style.backgroundColor = "var(--electric-cyan)";
+            elAlertText.innerText = `\uD83D\uDCE1 \u25B6NEW SIGNAL INCOMING (${decodeSecs}s)`;
+        } else if (gameState.uiState && gameState.uiState.terminalScrolledOut) {
             elAlertBanner.classList.remove("hidden");
             elAlertBanner.classList.add("scroll-alert");
             elAlertBanner.style.backgroundColor = "";
@@ -520,6 +582,9 @@ function renderUI() {
     }
     if (heavyLoomControls) {
         heavyLoomControls.classList.add("hidden");
+    }
+    if (stage1Fork2Card) {
+        stage1Fork2Card.classList.add("hidden");
     }
     if (elMachines) {
         elMachines.style.color = "";

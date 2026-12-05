@@ -201,7 +201,7 @@ if (btnExpandWarehouse) {
 
 // === BLUFF-SIDE TURBINE & MORSE INTERCEPT (AC VS. DC) ===
 
-// Assemble Bluff-Side Turbine Stack
+// Recover Bluff-Side Turbine Stack
 btnBuildTurbine.addEventListener("click", () => {
     if (gameState.resources.wiring >= 10) {
         gameState.resources.wiring -= 10;
@@ -212,7 +212,7 @@ btnBuildTurbine.addEventListener("click", () => {
         const turbineTotal = gameState.structures.turbines.count;
         
         writeFlavorLog("turbine", "unlock");
-        writeStoryLog(`Turbine assembly #${turbineTotal} mounted along coastal cliff (+1J/s).`, "unlock");
+        writeStoryLog(`Turbine assembly #${turbineTotal} recovered along coastal cliff (+1J/s).`, "unlock");
     }
     renderUI();
 });

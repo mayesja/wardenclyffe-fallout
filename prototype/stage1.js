@@ -38,6 +38,11 @@ if (btnLaunchExpedition) {
             gameState.meta.heavyLoomBuilt = false;
             gameState.meta.heavyLoomActive = false;
             gameState.meta.heavyLoomProgress = 0;
+            gameState.meta.stage1ForkTriggered = false;
+            gameState.meta.stage1ForkDecoding = false;
+            gameState.meta.stage1ForkDecodeTimer = 0;
+            gameState.meta.stage1ForkChoiceReady = false;
+            gameState.meta.stage1_forkChoice = null;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -381,3 +386,87 @@ if (btnHeavyLoomOnStage1) {
         renderUI();
     });
 }
+
+// === STAGE 1 FORK 2 LOGIC ===
+function tickStage1Fork2() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+
+    const alreadyTriggered = Boolean(gameState.meta.stage1ForkTriggered);
+    const isDecoding = Boolean(gameState.meta.stage1ForkDecoding);
+    const choiceReady = Boolean(gameState.meta.stage1ForkChoiceReady);
+    const chosenBranch = gameState.meta.stage1_forkChoice;
+
+    if (!alreadyTriggered && !isDecoding && !choiceReady && !chosenBranch) {
+        const gateUnlocked = Boolean(gameState.meta.flumeGateUnlocked);
+        const loomBuilt = Boolean(gameState.meta.heavyLoomBuilt);
+        const currentJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
+        const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+
+        if (gateUnlocked && loomBuilt && currentJoules >= 1500 && currentWiring >= 150) {
+            gameState.meta.stage1ForkTriggered = true;
+            gameState.meta.stage1ForkDecoding = true;
+            gameState.meta.stage1ForkDecodeTimer = 30;
+            writeLog("\uD83D\uDCE1 [SIGNAL] High-frequency receiver locked onto northern relay. Decoding incoming transmission from Ithaca Gorge...", "system");
+        }
+        return;
+    }
+
+    if (gameState.meta.stage1ForkDecoding) {
+        const nextTimer = (typeof gameState.meta.stage1ForkDecodeTimer === "number" && !isNaN(gameState.meta.stage1ForkDecodeTimer))
+            ? gameState.meta.stage1ForkDecodeTimer - 1
+            : 29;
+
+        if (nextTimer <= 0) {
+            gameState.meta.stage1ForkDecodeTimer = 0;
+            gameState.meta.stage1ForkDecoding = false;
+            gameState.meta.stage1ForkChoiceReady = true;
+        } else {
+            gameState.meta.stage1ForkDecodeTimer = nextTimer;
+        }
+    }
+}
+
+const FORK2_CONFIRMATION_LOGS = {
+    AC_1: "\u26A1 [BRANCH LOCKED] Centralized Induction architecture selected. Roof lattice cleared for high-voltage step-up arrays.",
+    AC_2: "\uD83D\uDCE1 [BRANCH LOCKED] Distributed River Mesh selected. Preparing submerged buoy chains to diffuse electromagnetic emissions.",
+    DC_1: "\uD83D\uDD0B [BRANCH LOCKED] Subterranean Vault architecture selected. Bedrock cellar braced with draftsman's octet-truss framing.",
+    DC_2: "\uD83D\uDD0C [BRANCH LOCKED] Municipal Grid Parasite selected. Tunneling concealed feeder taps toward Poughkeepsie streetlamp mains."
+};
+
+function selectStage1Fork2Choice(choiceId) {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (gameState.meta.stage1_forkChoice) return;
+    if (!FORK2_CONFIRMATION_LOGS[choiceId]) return;
+
+    const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+    if (currentWiring < 100) {
+        return;
+    }
+
+    gameState.resources.wiring -= 100;
+    gameState.meta.stage1_forkChoice = choiceId;
+    gameState.meta.stage1ForkChoiceReady = false;
+
+    enforceBoundaries();
+    writeLog(FORK2_CONFIRMATION_LOGS[choiceId], "unlock");
+    renderUI();
+}
+
+const btnFork2Ac1 = document.getElementById("btn-fork2-ac1");
+const btnFork2Ac2 = document.getElementById("btn-fork2-ac2");
+const btnFork2Dc1 = document.getElementById("btn-fork2-dc1");
+const btnFork2Dc2 = document.getElementById("btn-fork2-dc2");
+
+if (btnFork2Ac1) {
+    btnFork2Ac1.addEventListener("click", () => selectStage1Fork2Choice("AC_1"));
+}
+if (btnFork2Ac2) {
+    btnFork2Ac2.addEventListener("click", () => selectStage1Fork2Choice("AC_2"));
+}
+if (btnFork2Dc1) {
+    btnFork2Dc1.addEventListener("click", () => selectStage1Fork2Choice("DC_1"));
+}
+if (btnFork2Dc2) {
+    btnFork2Dc2.addEventListener("click", () => selectStage1Fork2Choice("DC_2"));
+}
+

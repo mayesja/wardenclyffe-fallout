@@ -295,4 +295,31 @@ To create an engaging game to play, there needs to be a well-told story:
   4. **Niagara Falls:** Construct the final regional monolith; resolve the narrative across 8 distinct branching endpoints based on historical tech choices.
  
 
+ ### D. Architecture & Agent-Workflow Report: Wardenclyffe Field Station
+ * Prepared for: Architect Agent (from Game Designer / Product Lead)
+ * Scope: Current .js files (state.js, ui.js, stage1.js, and stage0.js for reference) and multi-agent implementation workflow.   
+ 1. Is Now a Good Time to Make Big Changes Moving Stage Code Out of state.js and ui.js?
+  * Short answer: No—not as a big upfront overhaul. A large, sweeping move of Stage 0 and Stage 1 blocks out of state.js and ui.js into stage files right now carries high risk for low immediate payoff, especially while Stage 1 storylines and future expansion are still taking shape.
+  * Why a Big Move Now Is Risky
+    * High chance of agent drift during large moves: Moving big blocks across state.js, ui.js, stage1.js, and stage0.js at once requires tracking many moving parts across multiple files—exactly the kind of broad edit where an AI Programmer Agent can lose context, miss a reference, or invent wrong details.   
+    * Active gameplay is still evolving: With four Stage 1 storylines ahead and Stage 2 (Ithaca) and Stage 3 (Niagara) still coming, early structural moves can end up redone or adjusted once the actual branch mechanics settle.
+    * Your current landmark comments already help: The explicit section and block comments in the files act as search anchors for finding where to add or replace code without needing a massive file reshuffle first.   
+* What Makes More Sense Instead
+  * Keep state.js and ui.js from taking on new stage bloat going forward (putting new Stage 1 logic in Stage 1 code where practical rather than piling more into the shared hub files).   
+  * Do only small, surgical extractions only when a specific spot becomes a clear bottleneck or when adding a new feature naturally benefits from isolating a self-contained helper.
+2. How to Guide Programmer Agents to Implement Decisions & Keep Files Workable
+* Because Programmer Agents work in focused threads with limited context and you apply their instructions using search landmarks and block replacements, the Architect's instructions should make every task narrow, concrete, and verifiable.   
+* Practical Rules for Architect Handoffs to Programmer Agents
+  * Assign one clear job per thread: Give a Programmer Agent a single feature, single bug fix, or single small extraction—never a multi-feature or multi-file overhaul in one thread.
+  * Specify exact files and landmark boundaries: Tell the agent which file(s) a change belongs in, which existing comment/landmark to search for, and which files or sections are off-limits (for example, keeping unrelated stages untouched).   
+  * Keep landmark comments consistent and unique: When adding a new block or helper, require a clear, unique comment header so you can easily find it in VS Code later and give future agents an exact anchor to search for.
+  * Watch file growth by responsibility, not rigid line limits: Avoid letting state.js (shared data, limits, and main clock) and ui.js (shared screen shell, log, and top-level routing) absorb every storyline-specific rule. When a stage file grows heavy with multiple storylines, split by stage or branch rather than making giant all-purpose files.   
+  * Avoid duplicating the same rule in two places: When the Architect asks for a rule (like a rate, cap, or reset), direct the Programmer Agent to keep that logic in one place rather than copying the same formula or reset list into multiple blocks.   
+3. Anything Else to Consider?
+  * A few extra workflow and codebase details are worth keeping on the Architect's radar as the eight total storylines across Stages 0–3 expand:   
+    * Script load order matters in the browser: Whenever a new .js file or helper is introduced, it must be loaded in the right order in the HTML so shared state and helpers exist before stage code or UI rendering runs. The Architect should always call out load-order assumptions when proposing a new file.   
+    * State shape vs. stage growth: gameState.meta currently holds a growing list of flat Stage 1 flags alongside general game flags. As Stage 1 branches and Stages 2 and 3 arrive, grouping new stage/branch flags cleanly (or keeping naming consistent and clearly commented) helps prevent name collisions and confusion across threads.   
+    * Duplicate logic already in the codebase: There are a few spots where logic is split or repeated—such as Stage 1 structure resets appearing in more than one place, passive power math appearing in both simulation and display code, and two separate Stage 1 checks inside the UI renderer. The Architect doesn't need to fix all of these today, but should know they exist before asking a Programmer Agent to edit those areas.   
+    * Fresh threads beat "salvaging" a drifting thread: If a Programmer Agent starts suggesting unfamiliar variables, contradicting earlier instructions, or proposing sweeping changes, it is usually faster to close that thread and start a fresh one with a tight, well-scoped prompt than to argue it back on track.
+
 
