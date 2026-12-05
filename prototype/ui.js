@@ -98,6 +98,12 @@ const btnFork2Ac2El = document.getElementById("btn-fork2-ac2");
 const btnFork2Dc1El = document.getElementById("btn-fork2-dc1");
 const btnFork2Dc2El = document.getElementById("btn-fork2-dc2");
 
+// === STAGE 1 FORK 2 BRANCH BUILD BUTTON SELECTORS ===
+const btnBranchAc1El = document.getElementById("btn-branch-ac1");
+const btnBranchAc2El = document.getElementById("btn-branch-ac2");
+const btnBranchDc1El = document.getElementById("btn-branch-dc1");
+const btnBranchDc2El = document.getElementById("btn-branch-dc2");
+
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
 const footWiring = document.getElementById("foot-wiring");
@@ -466,6 +472,76 @@ function renderUI() {
             }
         }
 
+        // === STAGE 1 FORK 2 BRANCH BUILD BUTTONS ===
+        const branchButtonConfigs = [
+            {
+                el: btnBranchAc1El,
+                key: "AC_1",
+                costJ: 500,
+                costW: 80,
+                defaultLabel: "[ ERECT INDUCTION COIL ARRAY ] (500J, 80W)",
+                defaultSubtext: "10s build \u00B7 +15 J/sec \u00B7 +500 max Joules"
+            },
+            {
+                el: btnBranchAc2El,
+                key: "AC_2",
+                costJ: 400,
+                costW: 75,
+                defaultLabel: "[ DEPLOY SUBMERGED BUOY NODE ] (400J, 75W)",
+                defaultSubtext: "8s build \u00B7 +8 J/sec \u00B7 +250 max Joules"
+            },
+            {
+                el: btnBranchDc1El,
+                key: "DC_1",
+                costJ: 600,
+                costW: 90,
+                defaultLabel: "[ ASSEMBLE ACCUMULATOR CELL ] (600J, 90W)",
+                defaultSubtext: "10s build \u00B7 +1000 max Joules \u00B7 -0.25 RPM/s loom drag"
+            },
+            {
+                el: btnBranchDc2El,
+                key: "DC_2",
+                costJ: 450,
+                costW: 70,
+                defaultLabel: "[ SPLICE MUNICIPAL FEEDER TAP ] (450J, 70W)",
+                defaultSubtext: "8s build \u00B7 +5 J/sec \u00B7 +750 max Joules"
+            }
+        ];
+
+        const isBranchBuilding = Boolean(gameState.meta.branchBuildActive);
+        const buildingKey = gameState.meta.branchBuildKey;
+        const buildSecsRemaining = Math.max(0, gameState.meta.branchBuildRemaining || 0);
+        const curJoulesForBranch = gameState.resources ? (gameState.resources.joules || 0) : 0;
+        const curWiringForBranch = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+
+        branchButtonConfigs.forEach(cfg => {
+            if (!cfg.el) return;
+            const isSelectedBranch = fork2LockedChoice === cfg.key;
+            if (!isSelectedBranch) {
+                cfg.el.classList.add("hidden");
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                return;
+            }
+
+            cfg.el.classList.remove("hidden");
+
+            if (isBranchBuilding && buildingKey === cfg.key) {
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel} \u2014 ${buildSecsRemaining}s</span><span class="btn-subtext">Construction in progress... ${buildSecsRemaining}s remaining</span>`;
+            } else if (isBranchBuilding) {
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel}</span><span class="btn-subtext">${cfg.defaultSubtext}</span>`;
+            } else {
+                const canAffordBranch = curJoulesForBranch >= cfg.costJ && curWiringForBranch >= cfg.costW;
+                cfg.el.disabled = !canAffordBranch;
+                cfg.el.style.opacity = canAffordBranch ? "1" : "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel}</span><span class="btn-subtext">${cfg.defaultSubtext}</span>`;
+            }
+        });
+
         if (elMaxJoules) {
             elMaxJoules.classList.remove("hidden");
             elMaxJoules.innerText = `/ ${Math.floor(gameState.caps.joulesMax)}`;
@@ -505,13 +581,14 @@ function renderUI() {
         }
 
         // === STAGE 1 PASSIVE GENERATION & FOOTER MOMENTUM READOUT ===
-        const s1PassiveRate = gameState.meta.hydroOnline
+        const branchPassiveRate = (typeof getStage1BranchPassiveJoules === "function") ? getStage1BranchPassiveJoules() : 0;
+        const s1PassiveRate = (gameState.meta.hydroOnline
             ? Number(((currentRpm / 120) * 60).toFixed(1))
             : (gameState.meta.flumeWheelActive
                 ? 50
                 : ((gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked)
                     ? ((gameState.structures.acGenerators || 0) * 5)
-                    : 0));
+                    : 0))) + branchPassiveRate;
 
         if (footGeneration) {
             if (s1PassiveRate > 0) {
@@ -576,7 +653,7 @@ function renderUI() {
         return;
     }
 
-    // Reset Stage 1 hydro & Heavy Wire Loom styles/footer when outside Stage 1
+    // Reset Stage 1 hydro, Heavy Wire Loom & Fork 2 branch buttons when outside Stage 1
     if (flumeGateControls) {
         flumeGateControls.classList.add("hidden");
     }
@@ -586,6 +663,11 @@ function renderUI() {
     if (stage1Fork2Card) {
         stage1Fork2Card.classList.add("hidden");
     }
+    if (btnBranchAc1El) btnBranchAc1El.classList.add("hidden");
+    if (btnBranchAc2El) btnBranchAc2El.classList.add("hidden");
+    if (btnBranchDc1El) btnBranchDc1El.classList.add("hidden");
+    if (btnBranchDc2El) btnBranchDc2El.classList.add("hidden");
+    
     if (elMachines) {
         elMachines.style.color = "";
         elMachines.style.textShadow = "";

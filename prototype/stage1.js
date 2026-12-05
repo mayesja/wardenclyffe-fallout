@@ -43,6 +43,14 @@ if (btnLaunchExpedition) {
             gameState.meta.stage1ForkDecodeTimer = 0;
             gameState.meta.stage1ForkChoiceReady = false;
             gameState.meta.stage1_forkChoice = null;
+            gameState.meta.inductionCoilCount = 0;
+            gameState.meta.submergedBuoyCount = 0;
+            gameState.meta.accumulatorCellCount = 0;
+            gameState.meta.municipalTapCount = 0;
+            gameState.meta.branchBuildActive = false;
+            gameState.meta.branchBuildRemaining = 0;
+            gameState.meta.branchBuildTotal = 0;
+            gameState.meta.branchBuildKey = null;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -468,5 +476,141 @@ if (btnFork2Dc1) {
 }
 if (btnFork2Dc2) {
     btnFork2Dc2.addEventListener("click", () => selectStage1Fork2Choice("DC_2"));
+}
+
+// === STAGE 1 FORK 2 BRANCH TECHS ===
+const STAGE1_BRANCH_SPECS = {
+    AC_1: {
+        key: "AC_1",
+        countKey: "inductionCoilCount",
+        costJoules: 500,
+        costWiring: 80,
+        buildSeconds: 10,
+        passiveJoulesPerSec: 15,
+        joulesMaxBonus: 500,
+        completeLog: "\u26A1 [SYSTEM] Heavy copper spools wound into step-up transformer cores and polarized. Induction Array online\u2014roof lattice humming."
+    },
+    AC_2: {
+        key: "AC_2",
+        countKey: "submergedBuoyCount",
+        costJoules: 400,
+        costWiring: 75,
+        buildSeconds: 8,
+        passiveJoulesPerSec: 8,
+        joulesMaxBonus: 250,
+        completeLog: "\uD83D\uDCE1 [SYSTEM] Waterproofed copper cable spooled out into the channel. Submerged Buoy Node anchored\u2014signal diffused into river current."
+    },
+    DC_1: {
+        key: "DC_1",
+        countKey: "accumulatorCellCount",
+        costJoules: 600,
+        costWiring: 90,
+        buildSeconds: 10,
+        passiveJoulesPerSec: 0,
+        joulesMaxBonus: 1000,
+        completeLog: "\uD83D\uDD0B [SYSTEM] Heavy copper bus-bars bolted to octet-truss framing and cells electro-formed. Accumulator Bank online (+1kJ capacity)."
+    },
+    DC_2: {
+        key: "DC_2",
+        countKey: "municipalTapCount",
+        costJoules: 450,
+        costWiring: 70,
+        buildSeconds: 8,
+        passiveJoulesPerSec: 5,
+        joulesMaxBonus: 750,
+        completeLog: "\uD83D\uDD0C [SYSTEM] Concealed tap-line spliced into North Street municipal main and phase-matched. Edison's own grid now buffering our load."
+    }
+};
+
+function startStage1BranchBuild(branchKey) {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (gameState.meta.stage1_forkChoice !== branchKey) return;
+    if (gameState.meta.branchBuildActive) return;
+
+    const spec = STAGE1_BRANCH_SPECS[branchKey];
+    if (!spec) return;
+
+    const currentJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
+    const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+
+    if (currentJoules < spec.costJoules || currentWiring < spec.costWiring) {
+        writeLog(`Insufficient resources to build ${branchKey} (requires ${spec.costJoules} Joules and ${spec.costWiring} Wiring).`, "warning");
+        renderUI();
+        return;
+    }
+
+    gameState.resources.joules -= spec.costJoules;
+    gameState.resources.wiring -= spec.costWiring;
+    gameState.meta.branchBuildActive = true;
+    gameState.meta.branchBuildRemaining = spec.buildSeconds;
+    gameState.meta.branchBuildTotal = spec.buildSeconds;
+    gameState.meta.branchBuildKey = spec.key;
+
+    enforceBoundaries();
+    renderUI();
+}
+
+function tickStage1BranchTechs() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (!gameState.meta.branchBuildActive) return;
+
+    const remaining = (typeof gameState.meta.branchBuildRemaining === "number" && !isNaN(gameState.meta.branchBuildRemaining))
+        ? gameState.meta.branchBuildRemaining - 1
+        : 0;
+
+    if (remaining > 0) {
+        gameState.meta.branchBuildRemaining = remaining;
+        return;
+    }
+
+    const activeKey = gameState.meta.branchBuildKey || gameState.meta.stage1_forkChoice;
+    const spec = STAGE1_BRANCH_SPECS[activeKey];
+
+    gameState.meta.branchBuildActive = false;
+    gameState.meta.branchBuildRemaining = 0;
+    gameState.meta.branchBuildTotal = 0;
+    gameState.meta.branchBuildKey = null;
+
+    if (spec) {
+        gameState.meta[spec.countKey] = (gameState.meta[spec.countKey] || 0) + 1;
+        gameState.caps.joulesMax = (gameState.caps.joulesMax || 100) + spec.joulesMaxBonus;
+        enforceBoundaries();
+        writeLog(spec.completeLog, "system");
+    }
+}
+
+function getStage1BranchPassiveJoules() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return 0;
+
+    const ac1Count = gameState.meta.inductionCoilCount || 0;
+    const ac2Count = gameState.meta.submergedBuoyCount || 0;
+    const dc2Count = gameState.meta.municipalTapCount || 0;
+
+    return (ac1Count * 15) + (ac2Count * 8) + (dc2Count * 5);
+}
+
+function getStage1DcLoomDrag() {
+    const accumulators = (gameState.meta && typeof gameState.meta.accumulatorCellCount === "number")
+        ? gameState.meta.accumulatorCellCount
+        : 0;
+    return Math.max(0, 1 - (0.25 * accumulators));
+}
+
+const btnBranchAc1Stage1 = document.getElementById("btn-branch-ac1");
+const btnBranchAc2Stage1 = document.getElementById("btn-branch-ac2");
+const btnBranchDc1Stage1 = document.getElementById("btn-branch-dc1");
+const btnBranchDc2Stage1 = document.getElementById("btn-branch-dc2");
+
+if (btnBranchAc1Stage1) {
+    btnBranchAc1Stage1.addEventListener("click", () => startStage1BranchBuild("AC_1"));
+}
+if (btnBranchAc2Stage1) {
+    btnBranchAc2Stage1.addEventListener("click", () => startStage1BranchBuild("AC_2"));
+}
+if (btnBranchDc1Stage1) {
+    btnBranchDc1Stage1.addEventListener("click", () => startStage1BranchBuild("DC_1"));
+}
+if (btnBranchDc2Stage1) {
+    btnBranchDc2Stage1.addEventListener("click", () => startStage1BranchBuild("DC_2"));
 }
 

@@ -121,7 +121,16 @@ const gameState = {
         stage1ForkDecodeTimer: 0,                  // Seconds remaining in Fork 2 30s decode countdown
         stage1ForkChoiceReady: false,              // True once 30s Fork 2 decode finishes and choice card is ready
         stage1_forkChoice: null,                   // Locked Fork 2 choice: "AC_1", "AC_2", "DC_1", "DC_2", or null
-        logIncrementId: 0                          // Terminal log counter ID
+        // === STAGE 1 FORK 2 BRANCH TECH STATE ===
+        inductionCoilCount: 0,                     // Completed AC_1 Induction Coil Arrays
+        submergedBuoyCount: 0,                     // Completed AC_2 Submerged Buoy Nodes
+        accumulatorCellCount: 0,                   // Completed DC_1 Accumulator Cells
+        municipalTapCount: 0,                      // Completed DC_2 Municipal Feeder Taps
+        branchBuildActive: false,                  // True while a Fork 2 branch structure is building
+        branchBuildRemaining: 0,                   // Seconds remaining on active branch build
+        branchBuildTotal: 0,                       // Total seconds for active branch build (8 or 10)
+        branchBuildKey: null,                      // Active building branch key ("AC_1", "AC_2", "DC_1", "DC_2", or null)
+        logIncrementId: 0                          // Terminal log counter ID                        // Terminal log counter ID
     },
 
     // Core game resource balances
@@ -354,9 +363,10 @@ setInterval(() => {
                     }
                 }
 
-                // DC Path Mechanical Drag (-1 RPM/s while heavyLoomActive is true)
+                // DC Path Mechanical Drag (with DC_1 Accumulator Cell synergy if defined)
                 if (gameState.meta.stage0_ideologicalChoice !== "A") {
-                    const nextRpmAfterDrag = Math.max(0, (gameState.meta.shaftRpm || 0) - 1);
+                    const dcLoomDrag = (typeof getStage1DcLoomDrag === "function") ? getStage1DcLoomDrag() : 1;
+                    const nextRpmAfterDrag = Math.max(0, (gameState.meta.shaftRpm || 0) - dcLoomDrag);
                     gameState.meta.shaftRpm = nextRpmAfterDrag;
                     if (nextRpmAfterDrag <= 0) {
                         gameState.meta.heavyLoomActive = false;
@@ -369,6 +379,10 @@ setInterval(() => {
 
         if (typeof tickStage1Fork2 === "function") {
             tickStage1Fork2();
+        }
+
+        if (typeof tickStage1BranchTechs === "function") {
+            tickStage1BranchTechs();
         }
     }
 
@@ -386,6 +400,10 @@ setInterval(() => {
             generatedJoules = acGens * 5;
         } else {
             generatedJoules = 0;
+        }
+
+        if (typeof getStage1BranchPassiveJoules === "function") {
+            generatedJoules += getStage1BranchPassiveJoules();
         }
     } else {
         if (gameState.meta.stage0_ideologicalChoice === "A") {
