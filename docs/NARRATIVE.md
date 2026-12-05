@@ -125,6 +125,26 @@ Depending on the Fork 1 choice, the final migration message dynamically pairs wi
   * `\u26A0\uFE0F [ALERT] Drive shaft stalled at 0 RPM! Heavy Wire Loom clutch disengaged and switched to OFF.`
   * `\u26A0\uFE0F [ALERT] Bus-bar power depleted! Heavy Wire Loom tripped offline and switched to OFF.`
 
+### Fork 2: Ithaca Gorge Transmission & 4-Branch Core Techs
+* **200 Wiring Cap & Unlock Threshold:** Completing the 5-second Heavy Wire Loom build immediately expands `wiringMax` to **`200`**. Once `flumeGateUnlocked` and `heavyLoomBuilt` are both active and the player reaches **`1,500` Joules** and **`150` Wiring**, the northern receiver locks onto Ithaca Gorge for a **30-second decoding window** (`\uD83D\uDCE1 \u25B6NEW SIGNAL INCOMING` top banner):
+  * `\uD83D\uDCE1 [SIGNAL] High-frequency receiver locked onto northern relay. Decoding incoming transmission from Ithaca Gorge...`
+* **Fork 2 Choice Card (`\u25B8 INCOMING TRANSMISSION \u2014 ITHACA GORGE RELAY \u25C2`):**
+  * **Variant A (Stage 0 AC Path):** Offers `[ ERECT CENTRAL INDUCTION TOWER (100 WIRING) ]` (`AC_1`) or `[ SINK DISTRIBUTED RIVER MESH (100 WIRING) ]` (`AC_2`).
+  * **Variant B (Stage 0 DC Path):** Offers `[ EXCAVATE SUBTERRANEAN VAULT (100 WIRING) ]` (`DC_1`) or `[ TAP MUNICIPAL STREETLAMPS (100 WIRING) ]` (`DC_2`).
+  * Clicking a choice immediately deducts **`100` Wiring**, locks `stage1_forkChoice`, logs the branch confirmation, and reveals that path's repeatable infrastructure button:
+    * **`AC_1` — `[ ERECT INDUCTION COIL ARRAY ]` (`500J` + `80W`, `10s` build):** `+15 J/sec` passive power and `+500` `joulesMax` per unit.
+      * Unlock Log: `\u26A1 [BRANCH LOCKED] Centralized Induction architecture selected. Roof lattice cleared for high-voltage step-up arrays.`
+      * Build Log: `\u26A1 [SYSTEM] Heavy copper spools wound into step-up transformer cores and polarized. Induction Array online\u2014roof lattice humming.`
+    * **`AC_2` — `[ DEPLOY SUBMERGED BUOY NODE ]` (`400J` + `75W`, `8s` build):** `+8 J/sec` passive power and `+250` `joulesMax` per unit (low electromagnetic detection signature).
+      * Unlock Log: `\uD83D\uDCE1 [BRANCH LOCKED] Distributed River Mesh selected. Preparing submerged buoy chains to diffuse electromagnetic emissions.`
+      * Build Log: `\uD83D\uDCE1 [SYSTEM] Waterproofed copper cable spooled out into the channel. Submerged Buoy Node anchored\u2014signal diffused into river current.`
+    * **`DC_1` — `[ ASSEMBLE ACCUMULATOR CELL ]` (`600J` + `90W`, `10s` build):** `+1,000` `joulesMax` per unit, plus reduces DC Heavy Wire Loom shaft drag by `0.25 RPM/sec` per cell (floored at `0 RPM/sec`).
+      * Unlock Log: `\uD83D\uDD0B [BRANCH LOCKED] Subterranean Vault architecture selected. Bedrock cellar braced with draftsman's octet-truss framing.`
+      * Build Log: `\uD83D\uDD0B [SYSTEM] Heavy copper bus-bars bolted to octet-truss framing and cells electro-formed. Accumulator Bank online (+1kJ capacity).`
+    * **`DC_2` — `[ SPLICE MUNICIPAL FEEDER TAP ]` (`450J` + `70W`, `8s` build):** `+750` `joulesMax` and `+5 J/sec` passive power per unit.
+      * Unlock Log: `\uD83D\uDD0C [BRANCH LOCKED] Municipal Grid Parasite selected. Tunneling concealed feeder taps toward Poughkeepsie streetlamp mains.`
+      * Build Log: `\uD83D\uDD0C [SYSTEM] Concealed tap-line spliced into North Street municipal main and phase-matched. Edison's own grid now buffering our load.`
+      
 ---
 
 ---

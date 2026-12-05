@@ -236,7 +236,14 @@ Upon fulfilling the chosen pathway requirements, the main interaction panel swit
 * **Unlock & 5-Second Build:** Added the `1,000J` Heavy Wire Loom unlock and `[ BUILD HEAVY WIRE LOOM ]` (`120` Joules + `50` Wiring, `5`-second build timer), initializing in `OFF` standby mode.
 * **RPM-Scaled Production & Auto-Shutoff:** Implemented active `ON` operation (`-20 J/sec`, `+shaftRpm / 120` progress/s, `+1` Wiring per `2.0` progress up to the `100`-wire cap, and `-1 RPM/sec` DC path shaft drag), plus automatic shutoff to `OFF` with alert logs when `shaftRpm <= 0` or `joules < 20`.
 
-
+### Milestone 19: Stage 1 Fork 2 Transmission & 4-Branch Core Technologies (December 2026)
+* **200 Wiring Cap & Ithaca Gorge Decode (Pass 1):** Updated Heavy Wire Loom completion to immediately expand `wiringMax` to `200`. Implemented the Stage 1 Fork 2 unlock check (`flumeGateUnlocked`, `heavyLoomBuilt`, `joules >= 1500`, `wiring >= 150`) triggering a 30-second Morse decoding sequence (`\uD83D\uDCE1 \u25B6NEW SIGNAL INCOMING`) and variant-specific AC/DC choice cards (`100` Wiring cost) locking `gameState.meta.stage1_forkChoice` (`AC_1`, `AC_2`, `DC_1`, or `DC_2`).
+* **4-Branch Repeatable Infrastructure (Pass 2):** Encapsulated `STAGE1_BRANCH_SPECS`, `startStage1BranchBuild()`, `tickStage1BranchTechs()`, `getStage1BranchPassiveJoules()`, and `getStage1DcLoomDrag()` inside `stage1.js` under `// === STAGE 1 FORK 2 BRANCH TECHS ===` while keeping `stage0.js` untouched:
+  * `AC_1` (`[ ERECT INDUCTION COIL ARRAY ]`): `500J + 80W`, `10s` build, `+15 J/sec`, `+500 joulesMax`.
+  * `AC_2` (`[ DEPLOY SUBMERGED BUOY NODE ]`): `400J + 75W`, `8s` build, `+8 J/sec`, `+250 joulesMax`.
+  * `DC_1` (`[ ASSEMBLE ACCUMULATOR CELL ]`): `600J + 90W`, `10s` build, `+1,000 joulesMax`, and `-0.25 RPM/sec` DC loom drag reduction per unit (floored at `0 RPM/sec`).
+  * `DC_2` (`[ SPLICE MUNICIPAL FEEDER TAP ]`): `450J + 70W`, `8s` build, `+750 joulesMax`, `+5 J/sec`.
+  
 ---
 
 ## 5. TODO'S & FUTURE DESIGN EXPERIMENTS
