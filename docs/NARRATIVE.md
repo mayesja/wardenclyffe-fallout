@@ -144,7 +144,76 @@ Depending on the Fork 1 choice, the final migration message dynamically pairs wi
     * **`DC_2` — `[ SPLICE MUNICIPAL FEEDER TAP ]` (`450J` + `70W`, `8s` build):** `+750` `joulesMax` and `+5 J/sec` passive power per unit.
       * Unlock Log: `\uD83D\uDD0C [BRANCH LOCKED] Municipal Grid Parasite selected. Tunneling concealed feeder taps toward Poughkeepsie streetlamp mains.`
       * Build Log: `\uD83D\uDD0C [SYSTEM] Concealed tap-line spliced into North Street municipal main and phase-matched. Edison's own grid now buffering our load.`
-      
+
+
+## Narrative & Gameplay Arc: Personality Forks, The Ithaca Trap & Tri-Station Synergy
+
+### 1. RPG Personality & Tactical Compass
+Decisions across stages reflect the player's underlying philosophy and personality—not just tech branches—shaping narrative reactions and culminating in the **8 endings at Niagara Falls**:
+
+* **Fork 1 (Wardenclyffe — Cooperation vs. Independence):**
+  * **Cooperate (`AC`):** Trust external allies, share blueprints, and link into a broader network.
+  * **Stay Independent (`DC`):** Rely strictly on your own isolated fortress, rejecting outside entanglement.
+* **Fork 2 (Poughkeepsie — Bold/Offensive vs. Prudent/Defensive):**
+  * **Bold / Offensive (`AC-1` Induction Tower & `DC-2` Municipal Parasite):** Push into the open, broadcast loudly or hijack the Trust's municipal grid, trading high visibility for rapid leverage.
+  * **Prudent / Defensive (`AC-2` River Mesh & `DC-1` Bedrock Vault):** Hide beneath river currents or dig deep into bedrock, prioritizing stealth, containment, and durability.
+* **Fork 3 (Ithaca — Mystery Insider & Endgame Stance):**
+  * How the player responds to a rogue wireless contact inside the Edison Trust and approaches the final race to Niagara Falls.
+
+---
+
+### 2. Stage 1 ──► Stage 2 Transition: The Spoofed Invitation & Betrayal
+
+Rather than hauling fixed Hudson River infrastructure north, the transition to **Stage 2 (Ithaca)** is triggered by an **Edison Trust psychological trap** once Poughkeepsie reaches its operational threshold:
+
+#### Beat 1: The Spoofed "Ithaca" Dispatch
+* **Trigger:** Player hits the Stage 1 milestone (branch structures built + Heavy Wiring reserve).
+* **Spoofed Message (`▸ INCOMING TRANSMISSION — ITHACA GORGE RELAY ◂`):**
+  > `"POUGHKEEPSIE — YOUR RIVER RIG IS RUNNING CLEAN. GORGE SITE NORTH IS PRIMED FOR ADVANCEMENT. PACK LIGHT WIRE AND BRING ALL TECH AND DEFENSE SCHEMATICS. HEAD NORTH AT ONCE."`
+* **Three-Part Trap Logic:**
+  1. **Sounds Natural:** Appeals to momentum—Ithaca claims it has local resources ready and just needs technical know-how.
+  2. **Weakens Poughkeepsie:** Trickery lures the player into packing up all station and defense blueprints, leaving standing Hudson hardware uncoordinated and vulnerable to a massive Trust strike.
+  3. **Springs an Ambush:** Lures the player and their schematics straight into a cleared-out trap in Ithaca.
+
+#### Beat 2: Arrival in Ithaca & The Reveal
+* **Starting State:** Player arrives with only their packed **Hand-Crank Dynamo** and ~**20 Wiring**, finding the Ithaca gorge outpost stripped of heavy gear (with only minor unscavenged scraps left behind) after narrowly avoiding a Trust sweep.
+* **The Reveal (`\u26A0\uFE0F [ALERT]`):**
+  * Northern relay is dead; the dispatch was spoofed by the Edison Trust.
+  * Poughkeepsie is taking a heavy coordinated strike while its defense plans are stranded in Ithaca.
+* **Fork 2 Personality Nuance:**
+  * **Bold (`AC-1` / `DC-2`):** *"They read our ambition and baited us out of the millhouse."*
+  * **Prudent (`AC-2` / `DC-1`):** *"Even digging in couldn't stop a false order—they turned our own caution into a detour."*
+
+---
+
+### 3. Stage 2 Opening: Wireless Communication & The Rogue Insider
+
+#### Step 1: `[ CRAFT RADIOWAVE TRANSCEIVER ]`
+* After hand-cranking a few Joules with their starting ~20 Wiring, the player unlocks **`[ CRAFT RADIOWAVE TRANSCEIVER ]`**.
+* Opens **off-the-grid wireless communication**—a technology path the Edison Trust organization does not possess or monitor on its wired telegraph/grid network.
+* Allows Ithaca to warn **Wardenclyffe** and **Poughkeepsie** of the treachery and establish lightweight remote oversight.
+
+#### Step 2: The Mystery "Edison Trust Insider" Signal
+* An unregistered wireless frequency breaks through from someone claiming to be **deep inside the Edison Trust**, actively working against it.
+* **Intel Delivered:** The Edison Trust is preparing to expand to **Niagara Falls**. The insider urges the player to rebuild Ithaca quickly and **race the Trust to the Falls**.
+* **Narrative Tension:** Keeps the player guessing whether this insider is a genuine ally, a splinter faction, or a double-agent baiting them into overextending—feeding directly into Fork 3 and the player's established personality arc.
+
+---
+
+### 4. Multi-Station Remote Control & Tri-Widget Endgame (Niagara Falls)
+
+Instead of rendering three full stations inside a `512px` mobile viewport, wireless telemetry enables **simplified remote control** and cross-station production:
+
+* **Wardenclyffe (Remote — Auto-Pilot Anchor):**
+  * Maintained via wireless telemetry pulses; produces **Widget A**.
+* **Poughkeepsie (Remote — Recovering Outpost):**
+  * Battered by the Trust strike after evacuation; stabilized via wireless trim/repair commands until it comes back online to produce **Widget B**.
+* **Ithaca (Active Foreground Stage):**
+  * Rebuilt hands-on by the player; produces **Widget C**.
+* **Endgame Trigger (Race to Niagara Falls):**
+  * Once **Widgets A, B, and C** reach target quotas, all three stations coordinate shipments to **Niagara Falls**, shifting the active game location for the final race against the Edison Trust.
+
+
 ---
 
 ---
