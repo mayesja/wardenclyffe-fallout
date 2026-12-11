@@ -104,6 +104,17 @@ const btnBranchAc2El = document.getElementById("btn-branch-ac2");
 const btnBranchDc1El = document.getElementById("btn-branch-dc1");
 const btnBranchDc2El = document.getElementById("btn-branch-dc2");
 
+// === STAGE 1 COUNTERMEASURE & MILESTONE SELECTORS ===
+const btnDefenseAc1El = document.getElementById("btn-defense-ac1");
+const btnDefenseAc2El = document.getElementById("btn-defense-ac2");
+const btnDefenseDc1El = document.getElementById("btn-defense-dc1");
+const btnDefenseDc2El = document.getElementById("btn-defense-dc2");
+const stage1MigrationReadyCard = document.getElementById("stage1-migration-ready-card");
+const stage1MigrationStatusBadge = document.getElementById("stage1-migration-status-badge");
+const btnStage1PrepareMigrationEl = document.getElementById("btn-stage1-prepare-migration");
+const stage1PrepareMigrationLabel = document.getElementById("stage1-prepare-migration-label");
+const stage1PrepareMigrationSubtext = document.getElementById("stage1-prepare-migration-subtext");
+
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
 const footWiring = document.getElementById("foot-wiring");
@@ -479,32 +490,32 @@ function renderUI() {
                 key: "AC_1",
                 costJ: 500,
                 costW: 80,
-                defaultLabel: "[ ERECT INDUCTION COIL ARRAY ] (500J, 80W)",
-                defaultSubtext: "10s build \u00B7 +15 J/sec \u00B7 +500 max Joules"
+                defaultLabel: "[ ERECT INDUCTION COIL ARRAY ]",
+                defaultSubtext: "(500J, 80W) \u00B7 +15 J/sec \u00B7 +500 max Joules"
             },
             {
                 el: btnBranchAc2El,
                 key: "AC_2",
                 costJ: 400,
                 costW: 75,
-                defaultLabel: "[ DEPLOY SUBMERGED BUOY NODE ] (400J, 75W)",
-                defaultSubtext: "8s build \u00B7 +8 J/sec \u00B7 +250 max Joules"
+                defaultLabel: "[ DEPLOY SUBMERGED BUOY NODE ]",
+                defaultSubtext: "(400J, 75W) \u00B7 +8 J/sec \u00B7 +250 max Joules"
             },
             {
                 el: btnBranchDc1El,
                 key: "DC_1",
                 costJ: 600,
                 costW: 90,
-                defaultLabel: "[ ASSEMBLE ACCUMULATOR CELL ] (600J, 90W)",
-                defaultSubtext: "10s build \u00B7 +1000 max Joules \u00B7 -0.25 RPM/s loom drag"
+                defaultLabel: "[ ASSEMBLE ACCUMULATOR CELL ]",
+                defaultSubtext: "(600J, 90W) \u00B7 +1000 max Joules \u00B7 Reduce loom drag"
             },
             {
                 el: btnBranchDc2El,
                 key: "DC_2",
                 costJ: 450,
                 costW: 70,
-                defaultLabel: "[ SPLICE MUNICIPAL FEEDER TAP ] (450J, 70W)",
-                defaultSubtext: "8s build \u00B7 +5 J/sec \u00B7 +750 max Joules"
+                defaultLabel: "[ SPLICE MUNICIPAL FEEDER TAP ]",
+                defaultSubtext: "(450J, 70W) \u00B7 +5 J/sec \u00B7 +750 max Joules"
             }
         ];
 
@@ -516,7 +527,7 @@ function renderUI() {
 
         branchButtonConfigs.forEach(cfg => {
             if (!cfg.el) return;
-            const isSelectedBranch = fork2LockedChoice === cfg.key;
+            const isSelectedBranch = Boolean(fork2LockedChoice) && fork2LockedChoice === cfg.key;
             if (!isSelectedBranch) {
                 cfg.el.classList.add("hidden");
                 cfg.el.disabled = true;
@@ -541,6 +552,118 @@ function renderUI() {
                 cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel}</span><span class="btn-subtext">${cfg.defaultSubtext}</span>`;
             }
         });
+
+        // === STAGE 1 COUNTERMEASURE BUILD BUTTONS ===
+        const defenseButtonConfigs = [
+            {
+                el: btnDefenseAc1El,
+                key: "AC_1",
+                costJ: 500,
+                costW: 100,
+                defaultLabel: "[ BUILD SPARK-GAP GRID ]",
+                defaultSubtext: "(500J, 100W) \u00B7 Slow attacks & reduce damage duration"
+            },
+            {
+                el: btnDefenseAc2El,
+                key: "AC_2",
+                costJ: 250,
+                costW: 200,
+                defaultLabel: "[ INSTALL ACOUSTIC CHOKES ]",
+                defaultSubtext: "(250J, 200W) \u00B7 Slow river patrol attacks"
+            },
+            {
+                el: btnDefenseDc1El,
+                key: "DC_1",
+                costJ: 250,
+                costW: 200,
+                defaultLabel: "[ LAY BEDROCK SHIELD ]",
+                defaultSubtext: "(250J, 200W) \u00B7 Reduce vault capacity loss"
+            },
+            {
+                el: btnDefenseDc2El,
+                key: "DC_2",
+                costJ: 500,
+                costW: 200,
+                defaultLabel: "[ WIRE PHASE-SHIFTER ]",
+                defaultSubtext: "(500J, 200W) \u00B7 Slow municipal line audits"
+            }
+        ];
+
+        const isDefenseBuilding = Boolean(gameState.meta.defenseBuildActive);
+        const defenseBuildingKey = gameState.meta.defenseBuildKey;
+        const defenseSecsRemaining = Math.max(0, gameState.meta.defenseBuildRemaining || 0);
+        const curJoulesForDefense = gameState.resources ? (gameState.resources.joules || 0) : 0;
+        const curWiringForDefense = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+
+        defenseButtonConfigs.forEach(cfg => {
+            if (!cfg.el) return;
+            const showForBranch = Boolean(fork2LockedChoice) && fork2LockedChoice === cfg.key;
+            if (!showForBranch) {
+                cfg.el.classList.add("hidden");
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                return;
+            }
+
+            cfg.el.classList.remove("hidden");
+
+            if (isDefenseBuilding && defenseBuildingKey === cfg.key) {
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel} \u2014 ${defenseSecsRemaining}s</span><span class="btn-subtext">Building countermeasure... ${defenseSecsRemaining}s remaining</span>`;
+            } else if (isDefenseBuilding) {
+                cfg.el.disabled = true;
+                cfg.el.style.opacity = "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel}</span><span class="btn-subtext">${cfg.defaultSubtext}</span>`;
+            } else {
+                const canAffordDefense = curJoulesForDefense >= cfg.costJ && curWiringForDefense >= cfg.costW;
+                cfg.el.disabled = !canAffordDefense;
+                cfg.el.style.opacity = canAffordDefense ? "1" : "0.35";
+                cfg.el.innerHTML = `<span class="btn-text">${cfg.defaultLabel}</span><span class="btn-subtext">${cfg.defaultSubtext}</span>`;
+            }
+        });
+
+        // === STAGE 1 TESTING MILESTONE CARD RENDERER ===
+        if (stage1MigrationReadyCard) {
+            const testReady = (typeof isStage1TestWinReady === "function") ? isStage1TestWinReady() : false;
+            const migrationPrepared = Boolean(gameState.meta.stage1_migrationPrepared);
+
+            if (testReady) {
+                stage1MigrationReadyCard.classList.remove("hidden");
+
+                if (migrationPrepared) {
+                    if (stage1MigrationStatusBadge) {
+                        stage1MigrationStatusBadge.innerText = "STAGED FOR TESTING";
+                    }
+                    if (stage1PrepareMigrationLabel) {
+                        stage1PrepareMigrationLabel.innerText = "STAGED FOR TESTING";
+                    }
+                    if (stage1PrepareMigrationSubtext) {
+                        stage1PrepareMigrationSubtext.innerText = "Ithaca migration staged for testing";
+                    }
+                    if (btnStage1PrepareMigrationEl) {
+                        btnStage1PrepareMigrationEl.disabled = true;
+                        btnStage1PrepareMigrationEl.style.opacity = "1";
+                    }
+                } else {
+                    if (stage1MigrationStatusBadge) {
+                        stage1MigrationStatusBadge.innerText = "READY FOR TEST";
+                    }
+                    if (stage1PrepareMigrationLabel) {
+                        stage1PrepareMigrationLabel.innerText = "[ PREPARE ITHACA MIGRATION ]";
+                    }
+                    if (stage1PrepareMigrationSubtext) {
+                        stage1PrepareMigrationSubtext.innerText = "Stage 1 Test Milestone";
+                    }
+                    if (btnStage1PrepareMigrationEl) {
+                        btnStage1PrepareMigrationEl.disabled = false;
+                        btnStage1PrepareMigrationEl.style.opacity = "1";
+                    }
+                }
+            } else {
+                stage1MigrationReadyCard.classList.add("hidden");
+            }
+        }
 
         if (elMaxJoules) {
             elMaxJoules.classList.remove("hidden");
@@ -627,11 +750,18 @@ function renderUI() {
             }
         }
 
+        const stage1PauseSecs = Math.max(0, gameState.meta.stage1_genPauseTimer || 0);
+
         if (gameState.combat && gameState.combat.underAttack) {
             elAlertBanner.classList.remove("hidden");
             elAlertBanner.classList.remove("scroll-alert");
             elAlertBanner.style.backgroundColor = "var(--ember-red)";
             elAlertText.innerText = `\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (${gameState.combat.attackCountdown || 10}s) \u26A0`;
+        } else if (stage1PauseSecs > 0) {
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+            elAlertBanner.style.backgroundColor = "var(--ember-red)";
+            elAlertText.innerText = `\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (${stage1PauseSecs}s) \u26A0`;
         } else if (gameState.meta.stage1ForkDecoding) {
             const decodeSecs = (typeof gameState.meta.stage1ForkDecodeTimer === "number" && !isNaN(gameState.meta.stage1ForkDecodeTimer))
                 ? gameState.meta.stage1ForkDecodeTimer
@@ -653,7 +783,7 @@ function renderUI() {
         return;
     }
 
-    // Reset Stage 1 hydro, Heavy Wire Loom & Fork 2 branch buttons when outside Stage 1
+    // Reset Stage 1 hydro, Heavy Wire Loom, Fork 2, countermeasures & milestone when outside Stage 1
     if (flumeGateControls) {
         flumeGateControls.classList.add("hidden");
     }
@@ -667,6 +797,13 @@ function renderUI() {
     if (btnBranchAc2El) btnBranchAc2El.classList.add("hidden");
     if (btnBranchDc1El) btnBranchDc1El.classList.add("hidden");
     if (btnBranchDc2El) btnBranchDc2El.classList.add("hidden");
+    if (btnDefenseAc1El) btnDefenseAc1El.classList.add("hidden");
+    if (btnDefenseAc2El) btnDefenseAc2El.classList.add("hidden");
+    if (btnDefenseDc1El) btnDefenseDc1El.classList.add("hidden");
+    if (btnDefenseDc2El) btnDefenseDc2El.classList.add("hidden");
+    if (stage1MigrationReadyCard) {
+        stage1MigrationReadyCard.classList.add("hidden");
+    }
     
     if (elMachines) {
         elMachines.style.color = "";
@@ -676,6 +813,7 @@ function renderUI() {
         footMomentum.classList.add("hidden");
         footMomentum.innerText = "";
     }
+
 
     // Always show the current energy storage ceiling layout
     if (elMaxJoules) {

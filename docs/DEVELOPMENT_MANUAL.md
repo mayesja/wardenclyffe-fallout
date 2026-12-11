@@ -243,7 +243,16 @@ Upon fulfilling the chosen pathway requirements, the main interaction panel swit
   * `AC_2` (`[ DEPLOY SUBMERGED BUOY NODE ]`): `400J + 75W`, `8s` build, `+8 J/sec`, `+250 joulesMax`.
   * `DC_1` (`[ ASSEMBLE ACCUMULATOR CELL ]`): `600J + 90W`, `10s` build, `+1,000 joulesMax`, and `-0.25 RPM/sec` DC loom drag reduction per unit (floored at `0 RPM/sec`).
   * `DC_2` (`[ SPLICE MUNICIPAL FEEDER TAP ]`): `450J + 70W`, `8s` build, `+750 joulesMax`, `+5 J/sec`.
-  
+
+### Milestone 20: Stage 1 Trust Raids, Stackable Countermeasures & Migration Test Flag (December 2026)
+* **Encapsulated Raid & Debuff Engine (Pass 1):** Implemented `tickStage1TrustAttacks()`, `executeStage1TrustAttack()`, `getStage1EffectiveJoulesMax()`, `getStage1EffectivePassiveJoules()`, and `getStage1EffectiveLoomProgressPerTick()` inside `stage1.js` under `// === STAGE 1 TRUST ATTACKS & DEBUFFS ===`, keeping `state.js` and `ui.js` minimal and leaving `stage0.js` untouched.
+  * Starts a `90`-second attack timer once `stage1_forkChoice` is set, applying randomized branch `log-warning` pools, a `10`-second passive generation pause (`#alert-banner` in `--ember-red`), immediate resource/RPM hits, and timed `20`-second debuffs (`J/sec`, loom rate, or effective `joulesMax`) that expire cleanly without mutating base building stats.
+* **4-Branch Countermeasures & Stacking Scaling (Pass 2):** Added `STAGE1_DEFENSE_SPECS` and `tickStage1Defenses()` in `stage1.js` with `5`-second build timers, `0.35` button dimming while building or unaffordable, repeatable builds, randomized `log-unlock` defense pools, and stacking scaling:
+  * `AC_1` (`[ BUILD SPARK-GAP GRID ]`, `500J + 100W`): `+20s` attack interval, `-5s` slowdown duration per unit, and stepped-down `J/sec` (`25%` -> `20%`...) and `wire/sec` (`10%` -> `7.5%`...) slowdown magnitudes.
+  * `AC_2` (`[ INSTALL ACOUSTIC CHOKES ]`, `250J + 200W`): `+20s` attack interval per unit.
+  * `DC_1` (`[ LAY BEDROCK SHIELD ]`, `250J + 200W`): `-10%` `maxJoules` penalty reduction per unit (`50%` down to `0%`).
+  * `DC_2` (`[ WIRE PHASE-SHIFTER ]`, `500J + 200W`): `+20s` attack interval per unit.
+* **Testing Milestone & UI Alignment:** Added `isStage1TestWinReady()` (`>= 2` branch structures and `>= 2` branch countermeasures) to reveal `[ PREPARE ITHACA MIGRATION ]` (`#stage1-migration-ready-card`) and fixed Fork 2 branch structure buttons in `ui.js` so they remain visible alongside the active countermeasure button.
 ---
 
 ## 5. TODO'S & FUTURE DESIGN EXPERIMENTS

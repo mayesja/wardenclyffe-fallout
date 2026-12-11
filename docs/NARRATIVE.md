@@ -213,7 +213,25 @@ Instead of rendering three full stations inside a `512px` mobile viewport, wirel
 * **Endgame Trigger (Race to Niagara Falls):**
   * Once **Widgets A, B, and C** reach target quotas, all three stations coordinate shipments to **Niagara Falls**, shifting the active game location for the final race against the Edison Trust.
 
+### Stage 1 Threat Phase: Trust Raids, Countermeasures & Ithaca Migration Test
+* **Raid Cadence & Shared Pause:** Once `stage1_forkChoice` is locked (`AC_1`, `AC_2`, `DC_1`, or `DC_2`), Edison Trust attacks trigger on a `90`-second base countdown (extended by `+20s` per built interval countermeasure). Every raid prints a randomized branch-specific `log-warning` line, triggers the top alert banner (`\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (10s) \u26A0`), and pauses passive Joule generation for `10` seconds without mutating base building stats.
+* **Branch Attack Profiles & Stackable Countermeasures (`5s` Build Timer):**
+  * **`AC_1` (Directional Galvanometer Raids) / `[ BUILD SPARK-GAP GRID ]` (`500J` + `100W`):**
+    * *Raid:* Immediate `-25%` current `wiring`, plus `20s` `-50%` passive `J/sec` and `20s` `-25%` Heavy Wire Loom progress rate.
+    * *Countermeasure Scaling (per unit):* Adds `+20s` to the attack interval, reduces slowdown durations by `-5s` (`Math.max(0, 20 - 5 * count)`), and steps down slowdown magnitudes (`25%` `J/sec` and `10%` `wire/sec` on the 1st unit, stepping down cleanly with additional grids).
+  * **`AC_2` (River Patrol Dredgers) / `[ INSTALL ACOUSTIC CHOKES ]` (`250J` + `200W`):**
+    * *Raid:* Immediate `-25%` current `joules` and `-25%` current `shaftRpm` (recoverable via `[ CLEAR INTAKE GRATES ]`), plus the `10s` generation pause.
+    * *Countermeasure Scaling (per unit):* Adds `+20s` to the attack interval.
+  * **`DC_1` (Physical Cellar Breaches) / `[ LAY BEDROCK SHIELD ]` (`250J` + `200W`):**
+    * *Raid:* Immediate `-25%` current `wiring` and `20s` `-50%` effective `joulesMax` (clamping current `joules` during the debuff and restoring full `joulesMax` when the timer expires).
+    * *Countermeasure Scaling (per unit):* Reduces the `maxJoules` penalty by `10%` per shield (`50% -> 40% -> 30% -> 20% -> 10% -> 0%`).
+  * **`DC_2` (Municipal Line Audits) / `[ WIRE PHASE-SHIFTER ]` (`500J` + `200W`):**
+    * *Raid:* Immediate `-25%` current `joules`, `20s` `-50%` effective `joulesMax` (restoring cleanly on expiry), and `20s` `-25%` passive `J/sec`.
+    * *Countermeasure Scaling (per unit):* Adds `+20s` to the attack interval.
+* **Temporary Stage 1 Win Milestone (`[ PREPARE ITHACA MIGRATION ]`):** Once the player has built at least `2` of their chosen branch's primary structure and at least `2` of their branch's countermeasure, `[ PREPARE ITHACA MIGRATION ]` unlocks to verify end-to-end Stage 1 progression:
+  * `\u26A1 [MILESTONE] Poughkeepsie test objective met (2+ branch structures & 2+ countermeasures). Ithaca migration staged for testing.`
 
+  
 ---
 
 ---

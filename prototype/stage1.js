@@ -51,6 +51,23 @@ if (btnLaunchExpedition) {
             gameState.meta.branchBuildRemaining = 0;
             gameState.meta.branchBuildTotal = 0;
             gameState.meta.branchBuildKey = null;
+            gameState.meta.stage1_attackTimer = 90;
+            gameState.meta.stage1_genPauseTimer = 0;
+            gameState.meta.stage1_jpsDebuffTimer = 0;
+            gameState.meta.stage1_jpsDebuffPct = 0;
+            gameState.meta.stage1_wpsDebuffTimer = 0;
+            gameState.meta.stage1_wpsDebuffPct = 0;
+            gameState.meta.stage1_capDebuffTimer = 0;
+            gameState.meta.stage1_capDebuffPct = 0;
+            gameState.meta.sparkGapGridCount = 0;
+            gameState.meta.acousticChokeCount = 0;
+            gameState.meta.bedrockShieldCount = 0;
+            gameState.meta.phaseShifterCount = 0;
+            gameState.meta.defenseBuildActive = false;
+            gameState.meta.defenseBuildRemaining = 0;
+            gameState.meta.defenseBuildTotal = 0;
+            gameState.meta.defenseBuildKey = null;
+            gameState.meta.stage1_migrationPrepared = false;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -614,3 +631,399 @@ if (btnBranchDc2Stage1) {
     btnBranchDc2Stage1.addEventListener("click", () => startStage1BranchBuild("DC_2"));
 }
 
+// === STAGE 1 TRUST ATTACKS & DEBUFFS ===
+const STAGE1_TRUST_ATTACK_INTERVAL_BASE = 90;
+const STAGE1_GEN_PAUSE_DURATION = 10;
+const STAGE1_DEBUFF_DURATION = 20;
+
+const STAGE1_TRUST_ATTACK_POOLS = {
+    AC_1: [
+        "\u26A0\uFE0F [RAID] Directional receivers tracked tower arcs! Immediate wire loss; generation & loom slowed!",
+        "\u26A0\uFE0F [RAID] Galvanometer sweep locked onto roof lattice! Wire lost; output & loom throttled!",
+        "\u26A0\uFE0F [RAID] High-frequency raid hit transformer coils! Wire stock cut; generation & wiring slowed!"
+    ],
+    AC_2: [
+        "\u26A0\uFE0F [RAID] River dredger dragged buoy lines! Immediate Joule loss & RPM dropped\u2014check intake grates!",
+        "\u26A0\uFE0F [RAID] Grappling chains snagged channel buoys! Joules lost & drive RPM slowed down!",
+        "\u26A0\uFE0F [RAID] Trust patrol boat swept the river bottom! Stored charge cut & RPM dragged down!"
+    ],
+    DC_1: [
+        "\u26A0\uFE0F [RAID] Cellar hatch forced by Trust crew! Wire stolen & vault storage damaged.",
+        "\u26A0\uFE0F [RAID] Saboteurs hit bedrock vault doors! Wire taken; storage capacity reduced.",
+        "\u26A0\uFE0F [RAID] Break-in attempt at cellar bulkheads! Wire stock cut & vault capacity reduced."
+    ],
+    DC_2: [
+        "\u26A0\uFE0F [RAID] Edison linemen auditing streetlamp mains! Power generation slowed; storage capacity lost!",
+        "\u26A0\uFE0F [RAID] Municipal load trace hit feeder taps! Power lost; grid sink & output slowed!",
+        "\u26A0\uFE0F [RAID] Grid inspectors probing lamp circuits! Stored charge cut; power output slowed!"
+    ]
+};
+
+function getStage1TrustAttackInterval() {
+    const meta = gameState.meta || {};
+    const stackedCountermeasures = (meta.sparkGapGridCount || 0)
+        + (meta.acousticChokeCount || 0)
+        + (meta.phaseShifterCount || 0);
+    return STAGE1_TRUST_ATTACK_INTERVAL_BASE + (20 * stackedCountermeasures);
+}
+
+function getStage1Ac1DebuffDuration() {
+    const meta = gameState.meta || {};
+    const sparkCount = meta.sparkGapGridCount || 0;
+    return Math.max(0, 20 - (5 * sparkCount));
+}
+
+function getStage1Ac1DebuffMagnitudes() {
+    const meta = gameState.meta || {};
+    const sparkCount = meta.sparkGapGridCount || 0;
+    if (sparkCount <= 0) {
+        return { jpsPct: 0.50, wpsPct: 0.25 };
+    }
+    const extraUnits = sparkCount - 1;
+    return {
+        jpsPct: Math.max(0, 0.25 - (0.05 * extraUnits)),
+        wpsPct: Math.max(0, 0.10 - (0.025 * extraUnits))
+    };
+}
+
+function getStage1Dc1CapDebuffPct() {
+    const meta = gameState.meta || {};
+    const shieldCount = meta.bedrockShieldCount || 0;
+    return Math.max(0, 0.50 - (0.10 * shieldCount));
+}
+
+function isStage1GenPaused() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return false;
+    return (typeof gameState.meta.stage1_genPauseTimer === "number" && gameState.meta.stage1_genPauseTimer > 0);
+}
+
+function getStage1EffectiveJoulesMax() {
+    const baseMax = (gameState.caps && typeof gameState.caps.joulesMax === "number")
+        ? gameState.caps.joulesMax
+        : 100;
+
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return baseMax;
+
+    const capTimer = gameState.meta.stage1_capDebuffTimer || 0;
+    const capPct = gameState.meta.stage1_capDebuffPct || 0;
+
+    if (capTimer > 0 && capPct > 0) {
+        const mult = Math.max(0, 1 - capPct);
+        return Math.max(0, Math.floor(baseMax * mult));
+    }
+
+    return baseMax;
+}
+
+function getStage1EffectivePassiveJoules() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return 0;
+    if (isStage1GenPaused()) return 0;
+
+    let rawPassive = 0;
+    if (gameState.meta.hydroOnline) {
+        const currentRpm = Math.max(0, Math.min(120, gameState.meta.shaftRpm || 0));
+        rawPassive = (currentRpm / 120) * 60;
+    } else if (gameState.meta.flumeWheelActive) {
+        rawPassive = 50;
+    } else if (gameState.meta.stage0_ideologicalChoice === "A" && gameState.meta.stage1CrateUnpacked) {
+        const acGens = (gameState.structures && gameState.structures.acGenerators) ? gameState.structures.acGenerators : 0;
+        rawPassive = acGens * 5;
+    }
+
+    if (typeof getStage1BranchPassiveJoules === "function") {
+        rawPassive += getStage1BranchPassiveJoules();
+    }
+
+    const jpsTimer = gameState.meta.stage1_jpsDebuffTimer || 0;
+    const jpsPct = gameState.meta.stage1_jpsDebuffPct || 0;
+    if (jpsTimer > 0 && jpsPct > 0) {
+        rawPassive = rawPassive * Math.max(0, 1 - jpsPct);
+    }
+
+    return rawPassive;
+}
+
+function getStage1EffectiveLoomProgressPerTick(clampedRpm) {
+    const safeRpm = Math.max(0, Math.min(120, typeof clampedRpm === "number" ? clampedRpm : (gameState.meta.shaftRpm || 0)));
+    let step = safeRpm / 120;
+
+    if (gameState.meta && gameState.meta.currentStage === 1) {
+        const wpsTimer = gameState.meta.stage1_wpsDebuffTimer || 0;
+        const wpsPct = gameState.meta.stage1_wpsDebuffPct || 0;
+        if (wpsTimer > 0 && wpsPct > 0) {
+            step = step * Math.max(0, 1 - wpsPct);
+        }
+    }
+
+    return step;
+}
+
+function executeStage1TrustAttack(branchKey) {
+    const pool = STAGE1_TRUST_ATTACK_POOLS[branchKey];
+    if (!pool || pool.length === 0) return;
+
+    const chosenLine = pool[Math.floor(Math.random() * pool.length)];
+    writeLog(chosenLine, "warning");
+
+    gameState.meta.stage1_genPauseTimer = STAGE1_GEN_PAUSE_DURATION;
+    writeLog(`\u23F8\uFE0F [SYSTEM] Power generation paused for ${STAGE1_GEN_PAUSE_DURATION}s while station relays stabilize.`, "system");
+
+    if (branchKey === "AC_1") {
+        const currentWiring = gameState.resources.wiring || 0;
+        const wireLoss = Math.floor(currentWiring * 0.25);
+        gameState.resources.wiring = Math.max(0, currentWiring - wireLoss);
+
+        const ac1Duration = getStage1Ac1DebuffDuration();
+        const ac1Mags = getStage1Ac1DebuffMagnitudes();
+        gameState.meta.stage1_jpsDebuffTimer = ac1Duration;
+        gameState.meta.stage1_jpsDebuffPct = ac1Duration > 0 ? ac1Mags.jpsPct : 0;
+        gameState.meta.stage1_wpsDebuffTimer = ac1Duration;
+        gameState.meta.stage1_wpsDebuffPct = ac1Duration > 0 ? ac1Mags.wpsPct : 0;
+    } else if (branchKey === "AC_2") {
+        const currentJoules = gameState.resources.joules || 0;
+        const jouleLoss = Math.floor(currentJoules * 0.25);
+        gameState.resources.joules = Math.max(0, currentJoules - jouleLoss);
+
+        const currentRpm = gameState.meta.shaftRpm || 0;
+        const rpmLoss = Math.floor(currentRpm * 0.25);
+        gameState.meta.shaftRpm = Math.max(0, currentRpm - rpmLoss);
+    } else if (branchKey === "DC_1") {
+        const currentWiring = gameState.resources.wiring || 0;
+        const wireLoss = Math.floor(currentWiring * 0.25);
+        gameState.resources.wiring = Math.max(0, currentWiring - wireLoss);
+
+        gameState.meta.stage1_capDebuffTimer = STAGE1_DEBUFF_DURATION;
+        gameState.meta.stage1_capDebuffPct = getStage1Dc1CapDebuffPct();
+    } else if (branchKey === "DC_2") {
+        const currentJoules = gameState.resources.joules || 0;
+        const jouleLoss = Math.floor(currentJoules * 0.25);
+        gameState.resources.joules = Math.max(0, currentJoules - jouleLoss);
+
+        gameState.meta.stage1_capDebuffTimer = STAGE1_DEBUFF_DURATION;
+        gameState.meta.stage1_capDebuffPct = 0.50;
+        gameState.meta.stage1_jpsDebuffTimer = STAGE1_DEBUFF_DURATION;
+        gameState.meta.stage1_jpsDebuffPct = 0.25;
+    }
+
+    enforceBoundaries();
+}
+
+function tickStage1TrustAttacks() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    const branchKey = gameState.meta.stage1_forkChoice;
+    if (!branchKey) return;
+
+    if ((gameState.meta.stage1_genPauseTimer || 0) > 0) {
+        gameState.meta.stage1_genPauseTimer = Math.max(0, gameState.meta.stage1_genPauseTimer - 1);
+    }
+
+    if ((gameState.meta.stage1_jpsDebuffTimer || 0) > 0) {
+        gameState.meta.stage1_jpsDebuffTimer = Math.max(0, gameState.meta.stage1_jpsDebuffTimer - 1);
+        if (gameState.meta.stage1_jpsDebuffTimer === 0) {
+            gameState.meta.stage1_jpsDebuffPct = 0;
+        }
+    }
+
+    if ((gameState.meta.stage1_wpsDebuffTimer || 0) > 0) {
+        gameState.meta.stage1_wpsDebuffTimer = Math.max(0, gameState.meta.stage1_wpsDebuffTimer - 1);
+        if (gameState.meta.stage1_wpsDebuffTimer === 0) {
+            gameState.meta.stage1_wpsDebuffPct = 0;
+        }
+    }
+
+    if ((gameState.meta.stage1_capDebuffTimer || 0) > 0) {
+        gameState.meta.stage1_capDebuffTimer = Math.max(0, gameState.meta.stage1_capDebuffTimer - 1);
+        if (gameState.meta.stage1_capDebuffTimer === 0) {
+            gameState.meta.stage1_capDebuffPct = 0;
+        }
+    }
+
+    const currentAttackTimer = (typeof gameState.meta.stage1_attackTimer === "number" && !isNaN(gameState.meta.stage1_attackTimer))
+        ? gameState.meta.stage1_attackTimer
+        : STAGE1_TRUST_ATTACK_INTERVAL_BASE;
+
+    const nextAttackTimer = currentAttackTimer - 1;
+    if (nextAttackTimer <= 0) {
+        gameState.meta.stage1_attackTimer = getStage1TrustAttackInterval();
+        executeStage1TrustAttack(branchKey);
+    } else {
+        gameState.meta.stage1_attackTimer = nextAttackTimer;
+    }
+}
+
+// === STAGE 1 COUNTERMEASURES & MILESTONE ===
+const STAGE1_DEFENSE_SPECS = {
+    AC_1: {
+        key: "AC_1",
+        buttonId: "btn-defense-ac1",
+        label: "[ BUILD SPARK-GAP GRID ] (500J, 100W)",
+        costJoules: 500,
+        costWiring: 100,
+        buildSeconds: 5,
+        countKey: "sparkGapGridCount",
+        completePool: [
+            "\u26A1 [DEFENSE] Spark-Gap Perimeter Grid energized\u2014high-voltage arcs now guard the yard and lattice.",
+            "\u26A1 [DEFENSE] Copper discharge gaps mounted around the perimeter\u2014ready to snap at intruders.",
+            "\u26A1 [DEFENSE] Spark-Gap Grid humming along the outer fence line with sharp blue-white arcs."
+        ]
+    },
+    AC_2: {
+        key: "AC_2",
+        buttonId: "btn-defense-ac2",
+        label: "[ INSTALL ACOUSTIC CHOKES ] (250J, 200W)",
+        costJoules: 250,
+        costWiring: 200,
+        buildSeconds: 5,
+        countKey: "acousticChokeCount",
+        completePool: [
+            "\uD83D\uDCE1 [DEFENSE] Acoustic Dampening Chokes fitted to buoy lines\u2014harmonic hum muted in the current.",
+            "\uD83D\uDCE1 [DEFENSE] Liquid-cooled chokes seated along the channel leads\u2014buoy resonance softened.",
+            "\uD83D\uDCE1 [DEFENSE] Acoustic Chokes spliced into the river array\u2014submerged lines blend into the flow."
+        ]
+    },
+    DC_1: {
+        key: "DC_1",
+        buttonId: "btn-defense-dc1",
+        label: "[ LAY BEDROCK SHIELD ] (250J, 200W)",
+        costJoules: 250,
+        costWiring: 200,
+        buildSeconds: 5,
+        countKey: "bedrockShieldCount",
+        completePool: [
+            "\uD83D\uDD0B [DEFENSE] Bedrock Ground Shield anchored into cellar stone\u2014vault plates charged and grounded.",
+            "\uD83D\uDD0B [DEFENSE] Heavy grounding plates bolted to the bedrock\u2014cellar bulkheads carry a sharp deterrent.",
+            "\uD83D\uDD0B [DEFENSE] Bedrock Shield tied into deep earth\u2014subterranean vault doors guarded against pry bars."
+        ]
+    },
+    DC_2: {
+        key: "DC_2",
+        buttonId: "btn-defense-dc2",
+        label: "[ WIRE PHASE-SHIFTER ] (500J, 200W)",
+        costJoules: 500,
+        costWiring: 200,
+        buildSeconds: 5,
+        countKey: "phaseShifterCount",
+        completePool: [
+            "\uD83D\uDD0C [DEFENSE] Rotary Phase-Shifter spinning on feeder taps\u2014streetlamp draw shifts cleanly with load.",
+            "\uD83D\uDD0C [DEFENSE] Phase-Shifter synced to municipal lines\u2014parasitic draw disguised inside city traffic.",
+            "\uD83D\uDD0C [DEFENSE] Rotary Phase-Shifter chugging smoothly\u2014concealed lamp taps roll with the grid."
+        ]
+    }
+};
+
+const STAGE1_BRANCH_STRUCTURE_KEYS = {
+    AC_1: "inductionCoilCount",
+    AC_2: "submergedBuoyCount",
+    DC_1: "accumulatorCellCount",
+    DC_2: "municipalTapCount"
+};
+
+const STAGE1_BRANCH_DEFENSE_KEYS = {
+    AC_1: "sparkGapGridCount",
+    AC_2: "acousticChokeCount",
+    DC_1: "bedrockShieldCount",
+    DC_2: "phaseShifterCount"
+};
+
+const STAGE1_MIGRATION_CONFIRM_LOG = "\u26A1 [MILESTONE] Poughkeepsie test objective met (2+ branch structures & 2+ countermeasures). Ithaca migration staged for testing.";
+
+function startStage1DefenseBuild(defenseKey) {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (gameState.meta.stage1_forkChoice !== defenseKey) return;
+    if (gameState.meta.defenseBuildActive) return;
+
+    const spec = STAGE1_DEFENSE_SPECS[defenseKey];
+    if (!spec) return;
+
+    const curJoules = gameState.resources ? (gameState.resources.joules || 0) : 0;
+    const curWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+
+    if (curJoules < spec.costJoules || curWiring < spec.costWiring) {
+        return;
+    }
+
+    gameState.resources.joules -= spec.costJoules;
+    gameState.resources.wiring -= spec.costWiring;
+    gameState.meta.defenseBuildActive = true;
+    gameState.meta.defenseBuildRemaining = spec.buildSeconds;
+    gameState.meta.defenseBuildTotal = spec.buildSeconds;
+    gameState.meta.defenseBuildKey = spec.key;
+
+    enforceBoundaries();
+    renderUI();
+}
+
+function tickStage1Defenses() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (!gameState.meta.defenseBuildActive) return;
+
+    const nextRemaining = (typeof gameState.meta.defenseBuildRemaining === "number" && !isNaN(gameState.meta.defenseBuildRemaining))
+        ? gameState.meta.defenseBuildRemaining - 1
+        : 0;
+
+    if (nextRemaining > 0) {
+        gameState.meta.defenseBuildRemaining = nextRemaining;
+        return;
+    }
+
+    const activeKey = gameState.meta.defenseBuildKey || gameState.meta.stage1_forkChoice;
+    const spec = STAGE1_DEFENSE_SPECS[activeKey];
+
+    gameState.meta.defenseBuildActive = false;
+    gameState.meta.defenseBuildRemaining = 0;
+    gameState.meta.defenseBuildTotal = 0;
+    gameState.meta.defenseBuildKey = null;
+
+    if (spec) {
+        gameState.meta[spec.countKey] = (gameState.meta[spec.countKey] || 0) + 1;
+        if (Array.isArray(spec.completePool) && spec.completePool.length > 0) {
+            const line = spec.completePool[Math.floor(Math.random() * spec.completePool.length)];
+            writeLog(line, "unlock");
+        }
+    }
+}
+
+function isStage1TestWinReady() {
+    if (!gameState.meta || gameState.meta.currentStage !== 1) return false;
+    const branchKey = gameState.meta.stage1_forkChoice;
+    if (!branchKey) return false;
+
+    const structKey = STAGE1_BRANCH_STRUCTURE_KEYS[branchKey];
+    const defKey = STAGE1_BRANCH_DEFENSE_KEYS[branchKey];
+    if (!structKey || !defKey) return false;
+
+    const structCount = gameState.meta[structKey] || 0;
+    const defCount = gameState.meta[defKey] || 0;
+
+    return structCount >= 2 && defCount >= 2;
+}
+
+const btnDefenseAc1Stage1 = document.getElementById("btn-defense-ac1");
+const btnDefenseAc2Stage1 = document.getElementById("btn-defense-ac2");
+const btnDefenseDc1Stage1 = document.getElementById("btn-defense-dc1");
+const btnDefenseDc2Stage1 = document.getElementById("btn-defense-dc2");
+const btnStage1PrepareMigration = document.getElementById("btn-stage1-prepare-migration");
+
+if (btnDefenseAc1Stage1) {
+    btnDefenseAc1Stage1.addEventListener("click", () => startStage1DefenseBuild("AC_1"));
+}
+if (btnDefenseAc2Stage1) {
+    btnDefenseAc2Stage1.addEventListener("click", () => startStage1DefenseBuild("AC_2"));
+}
+if (btnDefenseDc1Stage1) {
+    btnDefenseDc1Stage1.addEventListener("click", () => startStage1DefenseBuild("DC_1"));
+}
+if (btnDefenseDc2Stage1) {
+    btnDefenseDc2Stage1.addEventListener("click", () => startStage1DefenseBuild("DC_2"));
+}
+if (btnStage1PrepareMigration) {
+    btnStage1PrepareMigration.addEventListener("click", () => {
+        if (!gameState.meta || gameState.meta.currentStage !== 1) return;
+        if (!isStage1TestWinReady()) return;
+        if (gameState.meta.stage1_migrationPrepared) return;
+
+        gameState.meta.stage1_migrationPrepared = true;
+        writeLog(STAGE1_MIGRATION_CONFIRM_LOG, "unlock");
+        renderUI();
+    });
+}

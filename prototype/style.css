@@ -89,6 +89,15 @@ body {
 
 .status-offline { color: var(--ember-red); }
 .status-online { color: var(--electric-cyan); }
+.threat-rate {
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    color: var(--ember-red);
+    background-color: var(--ember-glow);
+    border: 1px solid var(--ember-red);
+    letter-spacing: 0.05em;
+}
 
 /* --- 5. THE TERMINAL VIEWPORT (Auto-scrolling Container) --- */
 .log-box {

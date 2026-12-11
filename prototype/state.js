@@ -130,7 +130,25 @@ const gameState = {
         branchBuildRemaining: 0,                   // Seconds remaining on active branch build
         branchBuildTotal: 0,                       // Total seconds for active branch build (8 or 10)
         branchBuildKey: null,                      // Active building branch key ("AC_1", "AC_2", "DC_1", "DC_2", or null)
-        logIncrementId: 0                          // Terminal log counter ID                        // Terminal log counter ID
+        // === STAGE 1 TRUST ATTACKS & DEBUFFS STATE ===
+        stage1_attackTimer: 90,                    // Seconds until next Stage 1 Trust attack once Fork 2 is chosen
+        stage1_genPauseTimer: 0,                   // Remaining seconds (0-10) of passive Joule generation pause
+        stage1_jpsDebuffTimer: 0,                  // Remaining seconds of passive J/sec debuff
+        stage1_jpsDebuffPct: 0,                    // Fractional passive J/sec reduction (e.g., 0.50 = -50%)
+        stage1_wpsDebuffTimer: 0,                  // Remaining seconds of Heavy Wire Loom progress rate debuff
+        stage1_wpsDebuffPct: 0,                    // Fractional loom progress rate reduction (e.g., 0.25 = -25%)
+        stage1_capDebuffTimer: 0,                  // Remaining seconds of effective Joule cap debuff
+        stage1_capDebuffPct: 0,                    // Fractional effective joulesMax reduction (e.g., 0.50 = -50%)
+        sparkGapGridCount: 0,                      // Completed AC_1 Spark-Gap Perimeter Grids
+        acousticChokeCount: 0,                     // Completed AC_2 Acoustic Dampening Chokes
+        bedrockShieldCount: 0,                     // Completed DC_1 Bedrock Ground Shields
+        phaseShifterCount: 0,                      // Completed DC_2 Rotary Phase-Shifters
+        defenseBuildActive: false,                 // True while a 5s Stage 1 countermeasure build is active
+        defenseBuildRemaining: 0,                  // Seconds remaining on active countermeasure build
+        defenseBuildTotal: 0,                      // Total build duration in seconds (5s)
+        defenseBuildKey: null,                     // Active countermeasure key ("AC_1", "AC_2", "DC_1", "DC_2", or null)
+        stage1_migrationPrepared: false,           // True once [ PREPARE ITHACA MIGRATION ] test flag is triggered
+        logIncrementId: 0                          // Terminal log counter ID                         // Terminal log counter ID                        // Terminal log counter ID                        // Terminal log counter ID
     },
 
     // Core game resource balances
@@ -215,10 +233,13 @@ function enforceBoundaries() {
     if (!gameState.resources) gameState.resources = { joules: 0, wiring: 0 };
     if (!gameState.caps) gameState.caps = { joulesMax: 100, wireStorageCap: 10, wiringMax: 20 };
 
-    // Clamp Joules between 0 and joulesMax
+    // Clamp Joules between 0 and effective joulesMax (without overwriting gameState.caps.joulesMax)
+    const effectiveJoulesMax = (typeof getStage1EffectiveJoulesMax === "function")
+        ? getStage1EffectiveJoulesMax()
+        : gameState.caps.joulesMax;
     if (gameState.resources.joules < 0) gameState.resources.joules = 0;
-    if (gameState.resources.joules > gameState.caps.joulesMax) {
-        gameState.resources.joules = gameState.caps.joulesMax;
+    if (gameState.resources.joules > effectiveJoulesMax) {
+        gameState.resources.joules = effectiveJoulesMax;
     }
 
     // Clamp Wiring between 0 and the active wiring ceiling
@@ -355,7 +376,10 @@ setInterval(() => {
                 if (currentWiringCount < wiringCap) {
                     gameState.resources.joules -= 20;
                     const clampedRpm = Math.max(0, Math.min(120, currentRpmForLoom));
-                    gameState.meta.heavyLoomProgress = (gameState.meta.heavyLoomProgress || 0) + (clampedRpm / 120);
+                    const loomProgressStep = (typeof getStage1EffectiveLoomProgressPerTick === "function")
+                        ? getStage1EffectiveLoomProgressPerTick(clampedRpm)
+                        : (clampedRpm / 120);
+                    gameState.meta.heavyLoomProgress = (gameState.meta.heavyLoomProgress || 0) + loomProgressStep;
 
                     while (gameState.meta.heavyLoomProgress >= 2 && gameState.resources.wiring < wiringCap) {
                         gameState.meta.heavyLoomProgress -= 2;
@@ -384,13 +408,23 @@ setInterval(() => {
         if (typeof tickStage1BranchTechs === "function") {
             tickStage1BranchTechs();
         }
+
+        if (typeof tickStage1TrustAttacks === "function") {
+            tickStage1TrustAttacks();
+        }
+
+        if (typeof tickStage1Defenses === "function") {
+            tickStage1Defenses();
+        }
     }
 
     // === STAGE 1 PASSIVE GENERATION ACCUMULATION ===
     let generatedJoules = 0;
 
     if (gameState.meta.currentStage === 1) {
-        if (gameState.meta.hydroOnline) {
+        if (typeof getStage1EffectivePassiveJoules === "function") {
+            generatedJoules = getStage1EffectivePassiveJoules();
+        } else if (gameState.meta.hydroOnline) {
             const currentRpm = Math.max(0, Math.min(120, gameState.meta.shaftRpm || 0));
             generatedJoules = (currentRpm / 120) * 60;
         } else if (gameState.meta.flumeWheelActive) {
@@ -400,10 +434,6 @@ setInterval(() => {
             generatedJoules = acGens * 5;
         } else {
             generatedJoules = 0;
-        }
-
-        if (typeof getStage1BranchPassiveJoules === "function") {
-            generatedJoules += getStage1BranchPassiveJoules();
         }
     } else {
         if (gameState.meta.stage0_ideologicalChoice === "A") {

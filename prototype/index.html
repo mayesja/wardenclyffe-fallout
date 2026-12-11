@@ -277,11 +277,40 @@
                             <span class="btn-text">[ SPLICE MUNICIPAL FEEDER TAP ] (450J, 70W)</span>
                             <span class="btn-subtext">8s build · +5 J/sec · +750 max Joules</span>
                         </button>
+
+                        <!-- === STAGE 1 COUNTERMEASURE BUILD BUTTONS === -->
+                        <button id="btn-defense-ac1" class="brass-btn btn-special hidden">
+                            <span class="btn-text">[ BUILD SPARK-GAP GRID ] (500J, 100W)</span>
+                            <span class="btn-subtext">5s build · Countermeasure</span>
+                        </button>
+                        <button id="btn-defense-ac2" class="brass-btn hidden">
+                            <span class="btn-text">[ INSTALL ACOUSTIC CHOKES ] (250J, 200W)</span>
+                            <span class="btn-subtext">5s build · Countermeasure</span>
+                        </button>
+                        <button id="btn-defense-dc1" class="brass-btn btn-special hidden">
+                            <span class="btn-text">[ LAY BEDROCK SHIELD ] (250J, 200W)</span>
+                            <span class="btn-subtext">5s build · Countermeasure</span>
+                        </button>
+                        <button id="btn-defense-dc2" class="brass-btn hidden">
+                            <span class="btn-text">[ WIRE PHASE-SHIFTER ] (500J, 200W)</span>
+                            <span class="btn-subtext">5s build · Countermeasure</span>
+                        </button>
+
+                        <!-- === STAGE 1 TESTING MILESTONE CARD === -->
+                        <div id="stage1-migration-ready-card" class="upgrade-card hidden">
+                            <div class="upgrade-row">
+                                <span class="upgrade-title">ITHACA MIGRATION READINESS</span>
+                                <span id="stage1-migration-status-badge" class="upgrade-cost">READY FOR TEST</span>
+                            </div>
+                            <p class="upgrade-desc">Branch structures and countermeasures online. Stage Ithaca test objective.</p>
+                            <button id="btn-stage1-prepare-migration" class="brass-btn btn-special">
+                                <span id="stage1-prepare-migration-label" class="btn-text">[ PREPARE ITHACA MIGRATION ]</span>
+                                <span id="stage1-prepare-migration-subtext" class="btn-subtext">Stage 1 Test Milestone</span>
+                            </button>
+                        </div>
                     </div>
                 
                 </div>
-
-            </div>
         </main>
 
         <footer class="game-footer">
