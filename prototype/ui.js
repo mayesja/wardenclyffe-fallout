@@ -1300,13 +1300,13 @@ function renderUI() {
     if (gameState.resources.wiring < 20) { btnBuildFaraday.style.opacity = "0.35"; } else { btnBuildFaraday.style.opacity = "1.0"; }
     if (gameState.resources.wiring < 5) { btnBuildLeyden.style.opacity = "0.35"; } else { btnBuildLeyden.style.opacity = "1.0"; }
     if (gameState.resources.joules < 200) { btnBuildJunction.style.opacity = "0.35"; } else { btnBuildJunction.style.opacity = "1.0"; }
-    if (btnExpandWarehouse) {
-        if (gameState.resources.joules < 80 || gameState.resources.wiring < 10) {
-            btnExpandWarehouse.style.opacity = "0.35";
-        } else {
-            btnExpandWarehouse.style.opacity = "1.0";
-        }
-    }
+    //if (btnExpandWarehouse) {
+    //    if (gameState.resources.joules < 80 || gameState.resources.wiring < 10) {
+    //        btnExpandWarehouse.style.opacity = "0.35";
+    //    } else {
+    //        btnExpandWarehouse.style.opacity = "1.0";
+    //    }
+    // }
 
     // Handle Status Footers & Rates Data Output Rows
     const acGens = gameState.structures.acGenerators || 0;

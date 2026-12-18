@@ -3,35 +3,54 @@
 // ==========================================
 
 // === MANUAL CRANK & FORGE CONTROLS ===
+// === STAGE 0 MORSE INTERCEPT TRIGGER CHECK ===
+function checkStage0MorseTrigger() {
+    if (!gameState || !gameState.meta || gameState.meta.currentStage !== 0) return;
+    if (gameState.meta.morseTriggered) return;
+
+    const currentJoules = (gameState.resources && typeof gameState.resources.joules === "number")
+        ? gameState.resources.joules
+        : 0;
+
+    if (currentJoules >= 50) {
+        gameState.meta.morseTriggered = true;
+        gameState.meta.morseCountdown = 30; // Initialize 30-second countdown integer
+        if (!gameState.structures.morseReceiver) {
+            gameState.structures.morseReceiver = { built: true, activeDecoding: true };
+        } else {
+            gameState.structures.morseReceiver.built = true;
+            gameState.structures.morseReceiver.activeDecoding = true;
+        }
+
+        writeStoryLog("The spark-gap Morse receiver springs to life! It is automatically recording an incoming long-distance frequencies pattern...", "unlock");
+        if (markerMorseDecoding) markerMorseDecoding.classList.remove("hidden");
+    }
+}
 
 // Manual Kinetic Dynamo Crank Handler
 btnCrank.addEventListener("click", () => {
     if (!gameState.caps) gameState.caps = { joulesMax: 100, wireStorageCap: 10 };
 
-    let maxJouleCap = 100;
+    if (gameState.meta.currentStage === 0) {
+        let maxJouleCap = 100;
 
-    if (gameState.meta.stage0_ideologicalChoice === "A") {
-        maxJouleCap = 150;
-    } else if (gameState.meta.stage0_ideologicalChoice === "B" && gameState.structures.leydenJars > 0) {
-        maxJouleCap = 100 + (gameState.structures.leydenJars * 100);
+        if (gameState.meta.stage0_ideologicalChoice === "A") {
+            maxJouleCap = 150;
+        } else if (gameState.meta.stage0_ideologicalChoice === "B" && gameState.structures.leydenJars > 0) {
+            maxJouleCap = 100 + (gameState.structures.leydenJars * 100);
+        }
+
+        gameState.caps.joulesMax = maxJouleCap;
     }
 
-    gameState.caps.joulesMax = maxJouleCap;
+    const activeMaxCap = (gameState.meta.currentStage === 1 && typeof getStage1EffectiveJoulesMax === "function")
+        ? getStage1EffectiveJoulesMax()
+        : gameState.caps.joulesMax;
 
-    if (gameState.resources.joules < gameState.caps.joulesMax) {
+    if (gameState.resources.joules < activeMaxCap) {
         gameState.resources.joules += 1;
         writeFlavorLog("crank", "action");
-
-        // Unlock Morse Decoder trigger threshold reading/writing gameState.meta
-        if (gameState.resources.joules >= 50 && !gameState.meta.morseTriggered) {
-            gameState.meta.morseTriggered = true;
-            gameState.meta.morseCountdown = 30; // Initialize 30-second countdown integer
-            gameState.structures.morseReceiver.built = true;
-            gameState.structures.morseReceiver.activeDecoding = true;
-            
-            writeStoryLog("The spark-gap Morse receiver springs to life! It is automatically recording an incoming long-distance frequencies pattern...", "unlock");
-            if (markerMorseDecoding) markerMorseDecoding.classList.remove("hidden");
-        }
+        checkStage0MorseTrigger();
     } else {
         writeStoryLog("\u26A0\uFE0F Joule containment ceiling reached. Excess energy dispersed.", "warning");
     }

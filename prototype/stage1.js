@@ -706,19 +706,23 @@ function isStage1GenPaused() {
 function getStage1EffectiveJoulesMax() {
     const baseMax = (gameState.caps && typeof gameState.caps.joulesMax === "number")
         ? gameState.caps.joulesMax
-        : 100;
+        : 2000;
 
     if (!gameState.meta || gameState.meta.currentStage !== 1) return baseMax;
+
+    const guardedBaseMax = (gameState.meta.flumeRetrofitCompleted || gameState.meta.hydroOnline)
+        ? Math.max(2000, baseMax)
+        : baseMax;
 
     const capTimer = gameState.meta.stage1_capDebuffTimer || 0;
     const capPct = gameState.meta.stage1_capDebuffPct || 0;
 
     if (capTimer > 0 && capPct > 0) {
         const mult = Math.max(0, 1 - capPct);
-        return Math.max(0, Math.floor(baseMax * mult));
+        return Math.max(0, Math.floor(guardedBaseMax * mult));
     }
 
-    return baseMax;
+    return guardedBaseMax;
 }
 
 function getStage1EffectivePassiveJoules() {

@@ -464,6 +464,10 @@ setInterval(() => {
 
     gameState.resources.joules += generatedJoules;
 
+    if (gameState.meta.currentStage === 0 && typeof checkStage0MorseTrigger === "function") {
+        checkStage0MorseTrigger();
+    }
+    
     // --------------------------------------
     // Part C: Automated Loom Processing Logic
     // --------------------------------------
