@@ -68,6 +68,12 @@ if (btnLaunchExpedition) {
             gameState.meta.defenseBuildTotal = 0;
             gameState.meta.defenseBuildKey = null;
             gameState.meta.stage1_migrationPrepared = false;
+            gameState.meta.stage1_ithacaDispatchTriggered = false;
+            gameState.meta.stage1_ithacaDispatchActive = false;
+            gameState.meta.crateWiring = 0;
+            gameState.meta.crateSchematicsPacked = false;
+            gameState.meta.cratePortableDrive = null;
+            gameState.meta.stage1_poughkeepsieLeftUnprotected = false;
 
             // 2. Hard-reset local resource balances back to baseline zero
             gameState.resources.joules = 0;
@@ -851,7 +857,7 @@ function tickStage1TrustAttacks() {
     }
 }
 
-// === STAGE 1 COUNTERMEASURES & MILESTONE ===
+// === STAGE 1 COUNTERMEASURES ===
 const STAGE1_DEFENSE_SPECS = {
     AC_1: {
         key: "AC_1",
@@ -925,8 +931,6 @@ const STAGE1_BRANCH_DEFENSE_KEYS = {
     DC_2: "phaseShifterCount"
 };
 
-const STAGE1_MIGRATION_CONFIRM_LOG = "\u26A1 [MILESTONE] Poughkeepsie test objective met (2+ branch structures & 2+ countermeasures). Ithaca migration staged for testing.";
-
 function startStage1DefenseBuild(defenseKey) {
     if (!gameState.meta || gameState.meta.currentStage !== 1) return;
     if (gameState.meta.stage1_forkChoice !== defenseKey) return;
@@ -983,26 +987,10 @@ function tickStage1Defenses() {
     }
 }
 
-function isStage1TestWinReady() {
-    if (!gameState.meta || gameState.meta.currentStage !== 1) return false;
-    const branchKey = gameState.meta.stage1_forkChoice;
-    if (!branchKey) return false;
-
-    const structKey = STAGE1_BRANCH_STRUCTURE_KEYS[branchKey];
-    const defKey = STAGE1_BRANCH_DEFENSE_KEYS[branchKey];
-    if (!structKey || !defKey) return false;
-
-    const structCount = gameState.meta[structKey] || 0;
-    const defCount = gameState.meta[defKey] || 0;
-
-    return structCount >= 2 && defCount >= 2;
-}
-
 const btnDefenseAc1Stage1 = document.getElementById("btn-defense-ac1");
 const btnDefenseAc2Stage1 = document.getElementById("btn-defense-ac2");
 const btnDefenseDc1Stage1 = document.getElementById("btn-defense-dc1");
 const btnDefenseDc2Stage1 = document.getElementById("btn-defense-dc2");
-const btnStage1PrepareMigration = document.getElementById("btn-stage1-prepare-migration");
 
 if (btnDefenseAc1Stage1) {
     btnDefenseAc1Stage1.addEventListener("click", () => startStage1DefenseBuild("AC_1"));
@@ -1016,14 +1004,78 @@ if (btnDefenseDc1Stage1) {
 if (btnDefenseDc2Stage1) {
     btnDefenseDc2Stage1.addEventListener("click", () => startStage1DefenseBuild("DC_2"));
 }
-if (btnStage1PrepareMigration) {
-    btnStage1PrepareMigration.addEventListener("click", () => {
-        if (!gameState.meta || gameState.meta.currentStage !== 1) return;
-        if (!isStage1TestWinReady()) return;
-        if (gameState.meta.stage1_migrationPrepared) return;
 
-        gameState.meta.stage1_migrationPrepared = true;
-        writeLog(STAGE1_MIGRATION_CONFIRM_LOG, "unlock");
-        renderUI();
+// === STAGE 1 SPOOFED ITHACA DISPATCH & CRATE ===
+const STAGE1_ITHACA_SIGNAL_LOG = "\uD83D\uDCE1 [SIGNAL] Priority relay click on northern line. Decoding dispatch from Ithaca Gorge outpost...";
+const STAGE1_ITHACA_DEPARTURE_LOG = "\u26A1 [SYSTEM] Light crate sealed with 20 wire & all schematics. Fixed river gear left behind; departing for Ithaca.";
+const STAGE1_PASS1_FALLBACK_LOG = "\u26A1 [SYSTEM] Stage 1 departure complete. Ready for Stage 2 (Ithaca Gorge) module.";
+const STAGE1_CRATE_WIRE_COST = 20;
+
+if (typeof launchStage2 !== "function") {
+    function launchStage2() {
+        writeLog(STAGE1_PASS1_FALLBACK_LOG, "system");
+    }
+}
+
+function isStage1DispatchReady() {
+    if (!gameState || !gameState.meta || gameState.meta.currentStage !== 1) return false;
+    const branchKey = gameState.meta.stage1_forkChoice;
+    if (!branchKey) return false;
+
+    const structKey = STAGE1_BRANCH_STRUCTURE_KEYS[branchKey];
+    const defKey = STAGE1_BRANCH_DEFENSE_KEYS[branchKey];
+    if (!structKey || !defKey) return false;
+
+    const structCount = gameState.meta[structKey] || 0;
+    const defCount = gameState.meta[defKey] || 0;
+
+    return structCount >= 2 && defCount >= 2;
+}
+
+function isStage1TestWinReady() {
+    return isStage1DispatchReady();
+}
+
+function checkStage1IthacaDispatchTrigger() {
+    if (!gameState || !gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (gameState.meta.stage1_ithacaDispatchTriggered) return;
+    if (!isStage1DispatchReady()) return;
+
+    gameState.meta.stage1_ithacaDispatchTriggered = true;
+    gameState.meta.stage1_ithacaDispatchActive = true;
+    writeLog(STAGE1_ITHACA_SIGNAL_LOG, "system");
+}
+
+function packStage1IthacaCrate() {
+    if (!gameState || !gameState.meta || gameState.meta.currentStage !== 1) return;
+    if (!isStage1DispatchReady()) return;
+    if (gameState.meta.stage1_migrationPrepared) return;
+
+    const currentWiring = gameState.resources ? (gameState.resources.wiring || 0) : 0;
+    if (currentWiring < STAGE1_CRATE_WIRE_COST) {
+        return;
+    }
+
+    gameState.resources.wiring = currentWiring - STAGE1_CRATE_WIRE_COST;
+    gameState.meta.crateWiring = STAGE1_CRATE_WIRE_COST;
+    gameState.meta.crateSchematicsPacked = true;
+    gameState.meta.cratePortableDrive = "hand_crank_dynamo";
+    gameState.meta.stage1_poughkeepsieLeftUnprotected = true;
+    gameState.meta.stage1_migrationPrepared = true;
+    gameState.meta.stage1_ithacaDispatchActive = false;
+
+    enforceBoundaries();
+    writeLog(STAGE1_ITHACA_DEPARTURE_LOG, "system");
+    renderUI();
+
+    if (typeof launchStage2 === "function") {
+        launchStage2();
+    }
+}
+
+const btnPackIthacaCrateStage1 = document.getElementById("btn-pack-ithaca-crate");
+if (btnPackIthacaCrateStage1) {
+    btnPackIthacaCrateStage1.addEventListener("click", () => {
+        packStage1IthacaCrate();
     });
 }

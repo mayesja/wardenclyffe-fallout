@@ -414,3 +414,43 @@ body {
     font-size: 0.7rem;
     color: var(--amber-dim);
 }
+
+/* === STAGE 1 ITHACA DISPATCH CARD LAYOUT === */
+#stage1-ithaca-dispatch-card {
+    margin-top: 10px;
+    gap: 10px;
+    max-width: 100%;
+    width: 100%;
+}
+
+#stage1-ithaca-dispatch-card .encounter-alert {
+    font-size: 0.72rem;
+    color: var(--electric-cyan);
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+#stage1-ithaca-dispatch-card .encounter-quote {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--amber-bright);
+    word-break: break-word;
+}
+
+#btn-pack-ithaca-crate {
+    width: 100%;
+}
+
+/* === STAGE 2 ITHACA GORGE LAYOUT === */
+#stage-2-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+#stage-2-container .brass-btn {
+    width: 100%;
+}
+

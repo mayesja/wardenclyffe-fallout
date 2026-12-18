@@ -296,21 +296,27 @@
                             <span class="btn-subtext">5s build · Countermeasure</span>
                         </button>
 
-                        <!-- === STAGE 1 TESTING MILESTONE CARD === -->
-                        <div id="stage1-migration-ready-card" class="upgrade-card hidden">
-                            <div class="upgrade-row">
-                                <span class="upgrade-title">ITHACA MIGRATION READINESS</span>
-                                <span id="stage1-migration-status-badge" class="upgrade-cost">READY FOR TEST</span>
-                            </div>
-                            <p class="upgrade-desc">Branch structures and countermeasures online. Stage Ithaca test objective.</p>
-                            <button id="btn-stage1-prepare-migration" class="brass-btn btn-special">
-                                <span id="stage1-prepare-migration-label" class="btn-text">[ PREPARE ITHACA MIGRATION ]</span>
-                                <span id="stage1-prepare-migration-subtext" class="btn-subtext">Stage 1 Test Milestone</span>
+                        <!-- === STAGE 1 SPOOFED ITHACA DISPATCH CARD === -->
+                        <div id="stage1-ithaca-dispatch-card" class="encounter-card hidden">
+                            <div id="stage1-ithaca-dispatch-header" class="encounter-alert">&#9656; INCOMING TRANSMISSION &mdash; ITHACA GORGE RELAY &#9666;</div>
+                            <p id="stage1-ithaca-dispatch-body" class="encounter-quote">POUGHKEEPSIE &mdash; YOUR RIVER RIG IS RUNNING CLEAN. GORGE SITE NORTH IS PRIMED FOR ADVANCEMENT. PACK LIGHT WIRE AND BRING ALL TECH AND DEFENSE SCHEMATICS. HEAD NORTH AT ONCE.</p>
+                            <button id="btn-pack-ithaca-crate" class="brass-btn btn-special">
+                                <span class="btn-text">[ PACK EXPEDITION CRATE ]</span>
+                                <span class="btn-subtext">Requires 20 Wiring &middot; Seals schematics &amp; departures</span>
                             </button>
                         </div>
                     </div>
                 
                 </div>
+
+                <!-- === STAGE 2: ITHACA GORGE CONTAINER === -->
+                <div id="stage-2-container" class="hidden">
+                    <button id="btn-craft-radiowave-transceiver" class="brass-btn btn-special hidden" style="opacity: 0.35;" disabled>
+                        <span class="btn-text">[ CRAFT RADIOWAVE TRANSCEIVER ] (30J, 15W)</span>
+                        <span class="btn-subtext">Cost: 30 Joules + 15 Wiring &middot; Off-the-grid radio relay</span>
+                    </button>
+                </div>
+            </div>
         </main>
 
         <footer class="game-footer">
@@ -328,5 +334,6 @@
     <script src="ui.js"></script>
     <script src="stage0.js"></script>
     <script src="stage1.js"></script>
+    <script src="stage2.js"></script>
 </body>
 </html>

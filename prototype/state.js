@@ -147,8 +147,18 @@ const gameState = {
         defenseBuildRemaining: 0,                  // Seconds remaining on active countermeasure build
         defenseBuildTotal: 0,                      // Total build duration in seconds (5s)
         defenseBuildKey: null,                     // Active countermeasure key ("AC_1", "AC_2", "DC_1", "DC_2", or null)
-        stage1_migrationPrepared: false,           // True once [ PREPARE ITHACA MIGRATION ] test flag is triggered
-        logIncrementId: 0                          // Terminal log counter ID                         // Terminal log counter ID                        // Terminal log counter ID                        // Terminal log counter ID
+        stage1_migrationPrepared: false,           // True once Stage 1 crate departure/migration is prepared
+        stage1_ithacaDispatchTriggered: false,     // True once spoofed Ithaca dispatch has triggered in Stage 1
+        stage1_ithacaDispatchActive: false,        // True while spoofed Ithaca dispatch card/signal banner is awaiting action
+        crateWiring: 0,                            // Sealed wiring amount in Stage 1 light relocation crate
+        crateSchematicsPacked: false,              // True when Stage 1 branch tech & defense schematics are packed north
+        cratePortableDrive: null,                  // Portable drive packed in Stage 1 crate (e.g., "hand_crank_dynamo")
+        stage1_poughkeepsieLeftUnprotected: false, // True when Poughkeepsie is left on skeleton automation
+        // === STAGE 2 ITHACA GORGE & WIRELESS STATE ===
+        stage2_crankedJoules: 0,                   // Total Joules cranked via Stage 2 hand-crank dynamo
+        stage2_wirelessUnlocked: false,            // True once stage2_crankedJoules reaches wireless unlock threshold
+        stage2_transceiverCrafted: false,          // True once [ CRAFT RADIOWAVE TRANSCEIVER ] is built
+        logIncrementId: 0                          // Terminal log counter ID
     },
 
     // Core game resource balances
@@ -418,10 +428,17 @@ setInterval(() => {
         }
     }
 
-    // === STAGE 1 PASSIVE GENERATION ACCUMULATION ===
+    // === STAGE 2 1HZ HOOK ===
+    if (gameState.meta.currentStage === 2 && typeof tickStage2 === "function") {
+        tickStage2();
+    }
+
+    // === STAGE 1 / STAGE 2 PASSIVE GENERATION ACCUMULATION ===
     let generatedJoules = 0;
 
-    if (gameState.meta.currentStage === 1) {
+    if (gameState.meta.currentStage === 2) {
+        generatedJoules = 0;
+    } else if (gameState.meta.currentStage === 1) {
         if (typeof getStage1EffectivePassiveJoules === "function") {
             generatedJoules = getStage1EffectivePassiveJoules();
         } else if (gameState.meta.hydroOnline) {

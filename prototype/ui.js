@@ -104,16 +104,15 @@ const btnBranchAc2El = document.getElementById("btn-branch-ac2");
 const btnBranchDc1El = document.getElementById("btn-branch-dc1");
 const btnBranchDc2El = document.getElementById("btn-branch-dc2");
 
-// === STAGE 1 COUNTERMEASURE & MILESTONE SELECTORS ===
+// === STAGE 1 COUNTERMEASURE & ITHACA DISPATCH SELECTORS ===
 const btnDefenseAc1El = document.getElementById("btn-defense-ac1");
 const btnDefenseAc2El = document.getElementById("btn-defense-ac2");
 const btnDefenseDc1El = document.getElementById("btn-defense-dc1");
 const btnDefenseDc2El = document.getElementById("btn-defense-dc2");
-const stage1MigrationReadyCard = document.getElementById("stage1-migration-ready-card");
-const stage1MigrationStatusBadge = document.getElementById("stage1-migration-status-badge");
-const btnStage1PrepareMigrationEl = document.getElementById("btn-stage1-prepare-migration");
-const stage1PrepareMigrationLabel = document.getElementById("stage1-prepare-migration-label");
-const stage1PrepareMigrationSubtext = document.getElementById("stage1-prepare-migration-subtext");
+const stage1IthacaDispatchCard = document.getElementById("stage1-ithaca-dispatch-card");
+const stage1IthacaDispatchHeader = document.getElementById("stage1-ithaca-dispatch-header");
+const stage1IthacaDispatchBody = document.getElementById("stage1-ithaca-dispatch-body");
+const btnPackIthacaCrateEl = document.getElementById("btn-pack-ithaca-crate");
 
 // Footer Quick-stats readouts
 const footJoules = document.getElementById("foot-joules");
@@ -623,45 +622,37 @@ function renderUI() {
             }
         });
 
-        // === STAGE 1 TESTING MILESTONE CARD RENDERER ===
-        if (stage1MigrationReadyCard) {
-            const testReady = (typeof isStage1TestWinReady === "function") ? isStage1TestWinReady() : false;
-            const migrationPrepared = Boolean(gameState.meta.stage1_migrationPrepared);
+        // === STAGE 1 SPOOFED ITHACA DISPATCH TRIGGER & CARD RENDERER ===
+        if (typeof checkStage1IthacaDispatchTrigger === "function") {
+            checkStage1IthacaDispatchTrigger();
+        }
 
-            if (testReady) {
-                stage1MigrationReadyCard.classList.remove("hidden");
+        const dispatchActive = Boolean(gameState.meta.stage1_ithacaDispatchActive);
+        const dispatchReady = (typeof isStage1DispatchReady === "function") ? isStage1DispatchReady() : false;
+        const migrationPacked = Boolean(gameState.meta.stage1_migrationPrepared);
+        const curWiringForCrate = gameState.resources ? (gameState.resources.wiring || 0) : 0;
 
-                if (migrationPrepared) {
-                    if (stage1MigrationStatusBadge) {
-                        stage1MigrationStatusBadge.innerText = "STAGED FOR TESTING";
-                    }
-                    if (stage1PrepareMigrationLabel) {
-                        stage1PrepareMigrationLabel.innerText = "STAGED FOR TESTING";
-                    }
-                    if (stage1PrepareMigrationSubtext) {
-                        stage1PrepareMigrationSubtext.innerText = "Ithaca migration staged for testing";
-                    }
-                    if (btnStage1PrepareMigrationEl) {
-                        btnStage1PrepareMigrationEl.disabled = true;
-                        btnStage1PrepareMigrationEl.style.opacity = "1";
-                    }
-                } else {
-                    if (stage1MigrationStatusBadge) {
-                        stage1MigrationStatusBadge.innerText = "READY FOR TEST";
-                    }
-                    if (stage1PrepareMigrationLabel) {
-                        stage1PrepareMigrationLabel.innerText = "[ PREPARE ITHACA MIGRATION ]";
-                    }
-                    if (stage1PrepareMigrationSubtext) {
-                        stage1PrepareMigrationSubtext.innerText = "Stage 1 Test Milestone";
-                    }
-                    if (btnStage1PrepareMigrationEl) {
-                        btnStage1PrepareMigrationEl.disabled = false;
-                        btnStage1PrepareMigrationEl.style.opacity = "1";
-                    }
+        if (stage1IthacaDispatchCard) {
+            if (dispatchActive && dispatchReady && !migrationPacked) {
+                stage1IthacaDispatchCard.classList.remove("hidden");
+
+                if (stage1IthacaDispatchHeader) {
+                    stage1IthacaDispatchHeader.innerText = "\u25B8 INCOMING TRANSMISSION \u2014 ITHACA GORGE RELAY \u25C2";
+                }
+                if (stage1IthacaDispatchBody) {
+                    stage1IthacaDispatchBody.innerText = "POUGHKEEPSIE \u2014 YOUR RIVER RIG IS RUNNING CLEAN. GORGE SITE NORTH IS PRIMED FOR ADVANCEMENT. PACK LIGHT WIRE AND BRING ALL TECH AND DEFENSE SCHEMATICS. HEAD NORTH AT ONCE.";
+                }
+                if (btnPackIthacaCrateEl) {
+                    const has20Wiring = curWiringForCrate >= 20;
+                    btnPackIthacaCrateEl.disabled = !has20Wiring;
+                    btnPackIthacaCrateEl.style.opacity = has20Wiring ? "1" : "0.35";
+                    btnPackIthacaCrateEl.innerHTML = '<span class="btn-text">[ PACK EXPEDITION CRATE ]</span><span class="btn-subtext">Requires 20 Wiring \u00B7 Seals schematics &amp; departures</span>';
                 }
             } else {
-                stage1MigrationReadyCard.classList.add("hidden");
+                stage1IthacaDispatchCard.classList.add("hidden");
+                if (btnPackIthacaCrateEl) {
+                    btnPackIthacaCrateEl.disabled = true;
+                }
             }
         }
 
@@ -762,6 +753,11 @@ function renderUI() {
             elAlertBanner.classList.remove("scroll-alert");
             elAlertBanner.style.backgroundColor = "var(--ember-red)";
             elAlertText.innerText = `\u26A0 SECURITY ALERT \u2014 EDISON SABOTAGE ACTIVE (${stage1PauseSecs}s) \u26A0`;
+        } else if (gameState.meta.stage1_ithacaDispatchActive) {
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+            elAlertBanner.style.backgroundColor = "var(--electric-cyan)";
+            elAlertText.innerText = "\uD83D\uDCE1 \u25BANEW SIGNAL INCOMING";
         } else if (gameState.meta.stage1ForkDecoding) {
             const decodeSecs = (typeof gameState.meta.stage1ForkDecodeTimer === "number" && !isNaN(gameState.meta.stage1ForkDecodeTimer))
                 ? gameState.meta.stage1ForkDecodeTimer
@@ -783,6 +779,132 @@ function renderUI() {
         return;
     }
 
+// === STAGE 2 ITHACA GORGE UI RENDERER ===
+    if (gameState.meta.currentStage === 2) {
+        const allStage0And1IDs = [
+            "btn-forge",
+            "btn-build-loom",
+            "btn-build-turbine",
+            "btn-overcharge",
+            "btn-build-ac-gen",
+            "btn-build-leyden",
+            "btn-build-faraday",
+            "btn-build-junction",
+            "panel-warehouse",
+            "panel-loom-controls",
+            "panel-loom-upgrade",
+            "panel-transport-crate",
+            "stage0-ideological-choice",
+            "marker-morse-decoding",
+            "marker-departure-morse-decoding",
+            "marker-grid-branch",
+            "marker-victory",
+            "banner-logistics-blocked",
+            "panel-overcharge-depleted",
+            "stage-1-container",
+            "flume-gate-controls",
+            "heavy-loom-controls",
+            "stage1-fork2-card",
+            "stage1-ithaca-dispatch-card"
+        ];
+
+        allStage0And1IDs.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add("hidden");
+        });
+
+        if (footGeneration) {
+            footGeneration.classList.add("hidden");
+            footGeneration.innerText = "";
+        }
+        if (footMomentum) {
+            footMomentum.classList.add("hidden");
+            footMomentum.innerText = "";
+        }
+        if (footLoom) {
+            footLoom.classList.add("hidden");
+            footLoom.innerText = "";
+        }
+        if (footThreat) {
+            footThreat.classList.add("hidden");
+        }
+        if (footDefenses) {
+            footDefenses.classList.add("hidden");
+            footDefenses.innerText = "";
+        }
+
+        const s2Container = document.getElementById("stage-2-container");
+        if (s2Container) {
+            s2Container.classList.remove("hidden");
+        }
+
+        if (btnCrank) {
+            btnCrank.classList.remove("hidden");
+            btnCrank.disabled = false;
+            btnCrank.style.opacity = "1.0";
+        }
+
+        const effectiveMaxJ = (typeof getStage2EffectiveJoulesMax === "function")
+            ? getStage2EffectiveJoulesMax()
+            : Math.min(100, gameState.caps.joulesMax || 100);
+
+        if (elMaxJoules) {
+            elMaxJoules.classList.remove("hidden");
+            elMaxJoules.innerText = `/ ${Math.floor(effectiveMaxJ)}`;
+        }
+
+        if (elDynamicLabel && elMachines) {
+            elDynamicLabel.innerText = "CRANK CHARGE";
+            elMachines.style.color = "";
+            elMachines.style.textShadow = "";
+            elMachines.innerText = `${Math.floor(gameState.meta.stage2_crankedJoules || 0)}J`;
+        }
+
+        if (elGridStatus) {
+            if (gameState.meta.stage2_transceiverCrafted) {
+                elGridStatus.innerText = "WIRELESS RELAY LIVE";
+                elGridStatus.className = "status-online";
+            } else if (gameState.meta.stage2_wirelessUnlocked) {
+                elGridStatus.innerText = "TRANSCEIVER READY";
+                elGridStatus.className = "status-online";
+            } else {
+                elGridStatus.innerText = "CRANK DYNAMO ONLY";
+                elGridStatus.className = "status-offline";
+            }
+        }
+
+        const s2CraftBtn = document.getElementById("btn-craft-radiowave-transceiver");
+        const wirelessUnlocked = Boolean(gameState.meta.stage2_wirelessUnlocked);
+        const transceiverCrafted = Boolean(gameState.meta.stage2_transceiverCrafted);
+        const canAffordTransceiver = (gameState.resources.joules || 0) >= 30 && (gameState.resources.wiring || 0) >= 15;
+        const canCraftNow = wirelessUnlocked && !transceiverCrafted && canAffordTransceiver;
+
+        if (s2CraftBtn) {
+            if (wirelessUnlocked) {
+                s2CraftBtn.classList.remove("hidden");
+                s2CraftBtn.disabled = !canCraftNow;
+                s2CraftBtn.style.opacity = canCraftNow ? "1.0" : "0.35";
+            } else {
+                s2CraftBtn.classList.add("hidden");
+                s2CraftBtn.disabled = true;
+                s2CraftBtn.style.opacity = "0.35";
+            }
+        }
+
+        if (gameState.uiState && gameState.uiState.terminalScrolledOut) {
+            elAlertBanner.classList.remove("hidden");
+            elAlertBanner.classList.add("scroll-alert");
+            elAlertBanner.style.backgroundColor = "";
+            elAlertText.innerText = "\u25B6 NEW LOG ENTRY AVAILABLE \u2014 CLICK TO VIEW TERMINAL \u25C0";
+        } else {
+            elAlertBanner.classList.add("hidden");
+            elAlertBanner.classList.remove("scroll-alert");
+        }
+
+        return;
+    }
+
+
     // Reset Stage 1 hydro, Heavy Wire Loom, Fork 2, countermeasures & milestone when outside Stage 1
     if (flumeGateControls) {
         flumeGateControls.classList.add("hidden");
@@ -801,10 +923,15 @@ function renderUI() {
     if (btnDefenseAc2El) btnDefenseAc2El.classList.add("hidden");
     if (btnDefenseDc1El) btnDefenseDc1El.classList.add("hidden");
     if (btnDefenseDc2El) btnDefenseDc2El.classList.add("hidden");
-    if (stage1MigrationReadyCard) {
-        stage1MigrationReadyCard.classList.add("hidden");
+    if (stage1IthacaDispatchCard) {
+        stage1IthacaDispatchCard.classList.add("hidden");
     }
     
+    const s2ContainerOutside = document.getElementById("stage-2-container");
+    if (s2ContainerOutside) {
+        s2ContainerOutside.classList.add("hidden");
+    }
+
     if (elMachines) {
         elMachines.style.color = "";
         elMachines.style.textShadow = "";
